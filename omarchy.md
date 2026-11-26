@@ -91,7 +91,9 @@ and restore the repo version.
   - `update-amp` installs the latest `amp-desktop-bin` from the omarchy repo without
     syncing pacman's databases. It reads the current filename from the live `omarchy.db`
     (repo URL from `pacman-conf --repo omarchy Server`) and runs `yay -U` on that file, so
-    it isn't a partial upgrade.
+    it isn't a partial upgrade. Amp keeps running in the background, and opening it from
+    the Omarchy menu only focuses the running (old) instance, so if Amp is running it then
+    asks (default yes) to restart it.
   - `passkey-bt [seconds]` keeps a Bluetooth scan running (default 120s, detached, so the
     terminal can close) so phone passkey sign-in (the QR code) works in Chromium. Run it,
     then start the sign-in. Without it the phone sits on "connecting": on sites with
