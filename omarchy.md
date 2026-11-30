@@ -189,6 +189,21 @@ mounted. Stow also links the dir into `~/.config/udev/`, which nothing reads.
   device but the open fails (red "HID Device Connected【K】" toast) because the nodes are
   root-only. The file must sort before `73-seat-late.rules`, which turns the tag into an ACL.
   Check with `getfacl /dev/hidrawN`.
+- **`61-foot-pedal.rules`**: hides the USB foot pedal's game pad from Steam and games. The
+  pedal (WCH chip `1a86:e026`, no name strings, so `lsusb` shows only "QinHeng
+  Electronics") also exposes a game pad (8 buttons + D-pad). Proton registered it as an
+  XInput controller, and when it enumerated before Steam's virtual pad (Steam Controller
+  asleep at launch), it took player 1 and the Steam Controller joined Rocket League as
+  player 2. The rule clears `ID_INPUT_JOYSTICK` on that node only, so `70-uaccess.rules`
+  gives no ACL and nothing can open it, and makes its legacy `js*` node `0660` (udev's
+  default is world-readable `0664`). The pedal's keyboard part still works (it was
+  once a Discord push-to-talk key). Must sort after `60-input-id.rules` and before
+  `70-uaccess.rules`. The node is still named `…-event-joystick` in `/dev/input/by-id/`,
+  since `60-persistent-input.rules` names it first. Check that
+  `udevadm info -n /dev/input/by-id/usb-1a86_e026-event-joystick` has no
+  `ID_INPUT_JOYSTICK` and `getfacl` on it and on `…-joystick` shows no `user:` entry.
+  A change to the rule only reaches an already-plugged pedal after a re-plug: udev
+  never takes back an ACL it already granted.
 
 ## Monitors (`~/.config/hypr/monitors.lua`, machine-local)
 
