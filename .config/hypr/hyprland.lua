@@ -52,6 +52,11 @@ o.window({ class = "steam", title = "Steam" }, { tile = true })
 -- the "steam" client class; games are steam_app_<id>, and gamepad input doesn't reset idle.
 o.window({ class = "^steam_app_\\d+$" }, { idle_inhibit = "fullscreen" })
 
+-- Fullscreen Firefox video lets the wallpaper show faintly through black frames: Firefox's
+-- surfaces carry alpha (Hyprland's opacity for it is already 1). force_rgbx ignores the
+-- alpha. Only while fullscreen, so menus and popups keep their rounded corners.
+o.window({ tag = "firefox-based-browser", fullscreen = true }, { force_rgbx = true })
+
 -- Only show the screensaver on the main monitor (the one at 0,0); the others are switched
 -- off (DPMS) until it closes. Omarchy opens one per monitor and has no setting for it.
 -- The other copies are kept rather than closed: closing one makes omarchy-screensaver kill

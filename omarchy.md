@@ -40,6 +40,10 @@ and restore the repo version.
   - `hyprland.lua` sets `MOZ_WAKE_LOCK_TYPE=WaylandIdleInhibit` so Firefox video playback
     blocks the screensaver. By default Firefox uses the desktop portal, whose GTK backend
     does nothing on Hyprland.
+  - `hyprland.lua` sets `force_rgbx` on fullscreen Firefox windows, so Hyprland ignores
+    their alpha channel. Without it the wallpaper showed faintly through black frames of
+    fullscreen YouTube, although Hyprland's opacity for Firefox is 1. It's limited to
+    fullscreen so menus and popups keep their rounded corners.
   - `global-workspaces.lua` (required from `hyprland.lua`) undoes 4.5's per-monitor
     workspaces (`default/hypr/monitor-workspaces.lua`, where each monitor owns its own
     1-10 and Super+N acts on the focused monitor). It restores one shared set, 1-10:
