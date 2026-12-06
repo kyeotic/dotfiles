@@ -349,6 +349,23 @@ dotfiles (`.config/MangoHud/`, `.config/omarchy/bar/scripts/gamestats`,
 `MANGOHUD=1 vkcube --wsi wayland` and run `~/.config/omarchy/bar/scripts/gamestats`.
 It should print JSON while vkcube runs and nothing about 3s after it closes.
 
+### Steam Remote Play / Steam Link through UFW (machine-local)
+
+Omarchy turns on UFW (the local host firewall, not the router) with incoming traffic
+dropped by default. That blocks Steam on other LAN machines from finding and connecting to
+this one, and replies to the Steam Link app's host discovery. Open Steam's ports to the
+LAN only (nothing changes on the WAN, since there's no port forward on the gateway):
+
+```bash
+pkexec ufw allow from 192.168.0.0/24 to any port 27031:27036 proto udp comment 'Steam Remote Play / Steam Link (LAN)'
+pkexec ufw allow from 192.168.0.0/24 to any port 27036:27037 proto tcp comment 'Steam Remote Play / Steam Link (LAN)'
+```
+
+UDP 27036 is discovery, UDP 27031–27035 carries the stream, TCP 27036–27037 sets it up.
+Undo with `pkexec ufw delete allow …` and the same arguments. Check for anything still
+blocked with `journalctl -k | grep 'UFW BLOCK' | grep 'DPT=2703'`. Done on `omanir`
+(2026-12-03) after Steam Link crashes; details in `thoughts/steam-link-ufw.md`.
+
 ## Dictation (Superwhisper, offline)
 
 Since 4.5 dictation goes through `omarchy-dictation`, which calls the backend named in
