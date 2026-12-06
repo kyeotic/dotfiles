@@ -18,8 +18,8 @@ if [[ ":$FPATH:" != *":$HOME/.zsh/completions:"* ]]; then export FPATH="$HOME/.z
 
 # Shared Dotfiles
 if [[ -a ~/.zsh_functions ]]; then source ~/.zsh_functions; fi
-# Omarchy-only functions (see omarchy.md)
-if [[ -a ~/.zsh_omarchy ]] && command -v omarchy >/dev/null 2>&1; then source ~/.zsh_omarchy; fi
+# Linux desktop repo's shell files, only where it's cloned (see scripts/stow-packages)
+for f in "${LINUX_DESKTOP_ROOT:-$HOME/dev/linux-desktop}"/zsh/*.zsh(N); do source "$f"; done; unset f
 # Interactive only, so agent shells (`zsh -c -l`) get real commands instead of aliases
 if [[ -o interactive && -a ~/.zsh_aliases ]]; then source ~/.zsh_aliases; fi
 if [[ -o interactive && -a ~/.zsh_git ]]; then source ~/.zsh_git; fi

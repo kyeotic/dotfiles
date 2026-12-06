@@ -34,6 +34,22 @@ if [[ -t 0 ]]; then
     fi
   fi
 
+  # Linux desktop repo (Hyprland, Omarchy shell config, gaming). Opt-in: not wanted on
+  # work machines. Once cloned, scripts/stow and install_apps pick it up on their own.
+  LINUX_DESKTOP="${LINUX_DESKTOP_ROOT:-$HOME/dev/linux-desktop}"
+  if [[ "$(uname)" == "Linux" && ! -d "$LINUX_DESKTOP" ]] && ! grep -qi microsoft /proc/version 2>/dev/null; then
+    printf "\nSet up the Linux desktop (clones kyeotic/linux-desktop to %s)? [y/N] " "$LINUX_DESKTOP"
+    read -r SETUP_DESKTOP
+    if [[ "$SETUP_DESKTOP" =~ ^[Yy] ]]; then
+      if $HOME/dotfiles/scripts/setup-ssh && git clone git@github.com:kyeotic/linux-desktop.git "$LINUX_DESKTOP"; then
+        $HOME/dotfiles/scripts/stow
+        "$LINUX_DESKTOP/install" || echo "linux-desktop install failed; rerun $LINUX_DESKTOP/install later"
+      else
+        echo "Could not clone linux-desktop; clone it to $LINUX_DESKTOP and rerun scripts/init"
+      fi
+    fi
+  fi
+
   # Text expansion; needs sudo on Wayland, so it's opt-in. Linux only (macOS has its own)
   if [[ "$(uname)" == "Linux" ]] && ! grep -qi microsoft /proc/version 2>/dev/null; then
     printf "\nSet up espanso text expansion? [y/N] "

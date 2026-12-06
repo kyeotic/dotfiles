@@ -13,7 +13,8 @@ skill="$dotfiles/.agents/skills/stow-drift/SKILL.md"
 # Lines of output from diff per file, so a large file doesn't swamp the prompt.
 readonly max_diff_lines=200
 
-# The agent starts where this runs; the repo holds AGENTS.md and omarchy.md.
+# The agent starts where this runs; dotfiles holds AGENTS.md, which points at the
+# linux-desktop repo (and its omarchy.md) for desktop files.
 cd "$dotfiles"
 
 drift=$("$dotfiles/scripts/stow-drift" --list)
@@ -26,13 +27,15 @@ fi
 
 details=""
 while IFS=$'\t' read -r state live repo; do
-  rel=${repo#"$dotfiles/"}
-  git_state=$(git status --short -- "$rel")
-  last_commit=$(git log -1 --format='%h %ad %s' --date=iso -- "$rel")
+  # The file may be in dotfiles or the linux-desktop repo; ask the one it's in.
+  root=$(git -C "$(dirname "$repo")" rev-parse --show-toplevel)
+  rel=${repo#"$root/"}
+  git_state=$(git -C "$root" status --short -- "$rel")
+  last_commit=$(git -C "$root" log -1 --format='%h %ad %s' --date=iso -- "$rel")
 
   details+="
 File in ~:    $live
-Repo copy:    $rel
+Repo copy:    $repo (repo $root)
 Contents:     $state compared with the repo copy
 Live file:    $(ls -l --time-style=long-iso "$live")
 Repo state:   ${git_state:-no uncommitted changes}

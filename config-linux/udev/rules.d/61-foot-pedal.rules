@@ -1,9 +1,0 @@
-# USB foot pedal (WCH chip 1a86:e026, no name strings). Besides its keyboard and mouse,
-# the firmware exposes a game pad (8 buttons + D-pad) that Steam and Proton treat as a
-# controller, so it can take player 1 and push the Steam Controller to player 2.
-# Clear the joystick tag on that node only. 70-uaccess.rules then gives the desktop user
-# no ACL on it, and nothing classifies it as a controller. Keyboard and mouse are untouched.
-# Must sort after 60-input-id.rules (sets the tag) and before 70-uaccess.rules.
-SUBSYSTEM=="input", ENV{ID_INPUT_JOYSTICK}=="?*", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="e026", ENV{ID_INPUT_JOYSTICK}=""
-# The legacy joystick node is world-readable by default (50-udev-default.rules: 0664).
-SUBSYSTEM=="input", KERNEL=="js[0-9]*", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="e026", MODE="0660"

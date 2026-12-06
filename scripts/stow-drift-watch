@@ -24,27 +24,34 @@ readonly debounce=2
 # nf-md-link_off, escaped so this file reads without a Nerd Font.
 readonly DRIFT_GLYPH=$'\U000f0338'
 
-# The same package → target pairs as scripts/stow and scripts/stow-drift.
-pairs=(".config:$HOME/.config" "home:$HOME" "config-linux:$HOME/.config")
-
-# Every stowed path in ~, and the real directories that hold them. A directory that
-# resolves into the repo is a folded stow link: a file replaced in there changes the
-# repo itself, which git shows, so there is nothing to watch.
-declare -A targets=() dirs=()
-for pair in "${pairs[@]}"; do
-  pkg=${pair%%:*} tgt=${pair#*:}
-  [[ -d $dotfiles/$pkg ]] || continue
+# Every stowed path in ~, and the real directories that hold them, for every package
+# in scripts/stow-packages (dotfiles, and the linux-desktop repo where it's cloned). A
+# directory that resolves into a repo is a folded stow link: a file replaced in there
+# changes the repo itself, which git shows, so there is nothing to watch.
+declare -A targets=() dirs=() repos=()
+while IFS=$'\t' read -r -u 3 repo pkg tgt; do
+  [[ -d $repo/$pkg ]] || continue
+  repos[$repo]=1
   while IFS= read -r -d '' src; do
-    dst="$tgt/${src#"$dotfiles/$pkg/"}"
+    dst="$tgt/${src#"$repo/$pkg/"}"
     targets[$dst]=1
     dirs[${dst%/*}]=1
-  done < <(find "$dotfiles/$pkg" \( -type f -o -type l \) -print0)
-done
+  done < <(find "$repo/$pkg" \( -type f -o -type l \) -print0)
+done 3< <("$dotfiles/scripts/stow-packages")
+
+in_repo() {
+  local real repo
+  real=$(realpath "$1")
+  for repo in "${!repos[@]}"; do
+    [[ $real == "$repo"/* ]] && return 0
+  done
+  return 1
+}
 
 watch=()
 for dir in "${!dirs[@]}"; do
   [[ -d $dir && ! -L $dir ]] || continue
-  [[ $(realpath "$dir") == "$dotfiles"/* ]] && continue
+  in_repo "$dir" && continue
   watch+=("$dir")
 done
 

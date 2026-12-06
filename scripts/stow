@@ -26,14 +26,11 @@ stow_pkg() {
   stow -d "$src" -t "$tgt" -S "$pkg"
 }
 
-stow_pkg "$HOME/dotfiles" ~/.config .config/
-stow_pkg "$HOME/dotfiles" ~/ home
-
-# Linux-only ~/.config files. Same stow dir and target as .config/ so stow can
-# unfold a shared dir (e.g. ghostty/) that .config/ already linked whole.
-if [[ "$(uname)" == "Linux" ]]; then
-  stow_pkg "$HOME/dotfiles" ~/.config config-linux
-fi
+# Every package this machine links, from dotfiles and (where it's cloned) the
+# linux-desktop repo; see scripts/stow-packages.
+while IFS=$'\t' read -r -u 3 dir pkg tgt; do
+  stow_pkg "$dir" "$tgt" "$pkg"
+done 3< <("$HOME/dotfiles/scripts/stow-packages")
 
 # Agent skills: one canonical copy in .agents/skills, linked per-agent
 "$HOME/dotfiles/scripts/agent-skill" link

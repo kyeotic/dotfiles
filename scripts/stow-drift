@@ -10,7 +10,9 @@
 #
 # Not run by scripts/stow: on a fresh machine the real files are the distro's
 # defaults, and copying those into the repo is what --adopt got wrong. Omarchy
-# runs it after every update (config-linux/omarchy/hooks/post-update.d/stow-drift).
+# runs it after every update (the linux-desktop repo's
+# config/omarchy/hooks/post-update.d/stow-drift). Covers every package in
+# scripts/stow-packages, so files from the linux-desktop repo are copied back there.
 #
 #   stow-drift          copy changed files into the repo, then re-link (scripts/stow)
 #   stow-drift --list   only print each drifted file, one per line, and change nothing:
@@ -37,11 +39,11 @@ backup() {
   cp -p "$1" "$dest"
 }
 
-# check_pkg <package dir> <target dir>, the same pairs scripts/stow uses.
+# check_pkg <stow dir> <package> <target dir>, from scripts/stow-packages.
 check_pkg() {
-  local pkg=$1 tgt=$2 src rel dst state
+  local repo=$1 pkg=$2 tgt=$3 src rel dst state
   while IFS= read -r -d '' src; do
-    rel=${src#"$dotfiles/$pkg/"}
+    rel=${src#"$repo/$pkg/"}
     dst="$tgt/$rel"
 
     # Missing, a link of its own, or the repo file itself (through a link
@@ -60,8 +62,8 @@ check_pkg() {
     if cmp -s "$dst" "$src"; then
       echo "Re-linking unchanged copy: $dst"
     elif [[ -L $src ]] ||
-      ! git -C "$dotfiles" ls-files --error-unmatch -- "$src" >/dev/null 2>&1 ||
-      ! git -C "$dotfiles" diff --quiet HEAD -- "$src"; then
+      ! git -C "$repo" ls-files --error-unmatch -- "$src" >/dev/null 2>&1 ||
+      ! git -C "$repo" diff --quiet HEAD -- "$src"; then
       # scripts/stow below still replaces it with a link (stow won't link a
       # package with a conflict in it), so its contents survive only in the backup.
       echo "Not copied into the repo, which has its own changes to $pkg/$rel." >&2
@@ -69,19 +71,17 @@ check_pkg() {
       continue
     else
       cp "$dst" "$src"
-      echo "Copied into the repo, review with git diff: $pkg/$rel"
+      echo "Copied into the repo, review with git diff: $repo/$pkg/$rel"
     fi
 
     rm "$dst"
     relink=1
-  done < <(find "$dotfiles/$pkg" \( -type f -o -type l \) -print0)
+  done < <(find "$repo/$pkg" \( -type f -o -type l \) -print0)
 }
 
-check_pkg .config ~/.config
-check_pkg home ~
-if [[ "$(uname)" == "Linux" ]]; then
-  check_pkg config-linux ~/.config
-fi
+while IFS=$'\t' read -r -u 3 repo pkg tgt; do
+  check_pkg "$repo" "$pkg" "$tgt"
+done 3< <("$dotfiles/scripts/stow-packages")
 
 if (( relink )); then
   echo "Backups of the replaced files: $backup_dir"

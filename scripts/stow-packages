@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+
+# Print every stow package this machine links, one per line:
+#   <stow dir> TAB <package> TAB <target dir>
+#
+# The single list that scripts/stow, scripts/stow-drift, scripts/stow-drift-watch and
+# scripts/stow-drift-agent read, so they always agree on what is stowed where.
+#
+# The linux-desktop repo (Hyprland, the Omarchy shell config, gaming) is linked only
+# where it is cloned, which work machines never are. Its location can be overridden
+# with LINUX_DESKTOP_ROOT, but nothing needs to set it: systemd units and Omarchy hooks
+# run these scripts without ~/.localrc.
+
+set -euo pipefail
+
+dotfiles="$HOME/dotfiles"
+linux_desktop="${LINUX_DESKTOP_ROOT:-$HOME/dev/linux-desktop}"
+
+printf '%s\t%s\t%s\n' "$dotfiles" .config "$HOME/.config"
+printf '%s\t%s\t%s\n' "$dotfiles" home "$HOME"
+
+# Linux-only ~/.config files. Same target as .config/, so stow can unfold a shared
+# dir (e.g. ghostty/) that .config/ already linked whole.
+if [[ "$(uname)" == "Linux" ]]; then
+  printf '%s\t%s\t%s\n' "$dotfiles" config-linux "$HOME/.config"
+
+  if [[ -d $linux_desktop/config ]]; then
+    printf '%s\t%s\t%s\n' "$linux_desktop" config "$HOME/.config"
+    printf '%s\t%s\t%s\n' "$linux_desktop" home "$HOME"
+  fi
+fi
