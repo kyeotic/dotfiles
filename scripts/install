@@ -62,7 +62,28 @@ if [ ! -d "$HOME/dotfiles/.git" ]; then
     git clone https://github.com/kyeotic/dotfiles.git
     cd dotfiles
     git remote set-url origin git@github.com:kyeotic/dotfiles.git
-    ./scripts/setup-ssh
+fi
+
+# GitHub SSH key (creates one only if missing)
+$HOME/dotfiles/scripts/setup-ssh
+
+# Offer to clone active personal repos into ~/dev (not wanted on every machine, e.g. work).
+# The repo list lives in the gist, so always run the latest version of it.
+if [ -t 0 ]; then
+    printf "\nClone active personal repos into ~/dev? [y/N] "
+    read -r CLONE_REPOS
+    case "$CLONE_REPOS" in
+        [Yy]*)
+            # setup-ssh only shows the add-key instructions when it creates the key, so check GitHub accepts it
+            until ssh -T git@github.com 2>&1 | grep -q "successfully authenticated"; do
+                printf "\nGitHub rejected your SSH key. Add it at https://github.com/settings/keys\n"
+                cat ~/.ssh/id_ed25519.pub
+                read -r -p "Press enter to retry (Ctrl-C to abort)"
+            done
+            bash <(curl -fsSL https://gist.githubusercontent.com/kyeotic/f7e1254cfe712b3e028b6cb88adfe60f/raw/clone-active.sh) \
+                || echo "clone-active failed; rerun scripts/install to retry"
+            ;;
+    esac
 fi
 
 $HOME/dotfiles/scripts/init
