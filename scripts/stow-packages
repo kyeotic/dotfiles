@@ -27,5 +27,11 @@ if [[ "$(uname)" == "Linux" ]]; then
   if [[ -d $linux_desktop/config ]]; then
     printf '%s\t%s\t%s\n' "$linux_desktop" config "$HOME/.config"
     printf '%s\t%s\t%s\n' "$linux_desktop" home "$HOME"
+
+    # Files for this machine only (e.g. hypr/monitors.lua), by hostname.
+    host_dir="$linux_desktop/hosts/$(uname -n)"
+    if [[ -d $host_dir/config ]]; then
+      printf '%s\t%s\t%s\n' "$host_dir" config "$HOME/.config"
+    fi
   fi
 fi

@@ -30,7 +30,7 @@ For each file, work from evidence:
 - **The repo history**: `git log -p -- <repo copy>`. A recent commit setting the value the
   live file undid suggests the live change was an accident.
 
-Read `omarchy.md` ("Config in the repo") for what each Omarchy file holds.
+Most drifted files are in the linux-desktop repo (`~/dev/linux-desktop`); read its `omarchy.md` ("Config in the repo") for what each Omarchy file holds. `stow-drift --list` prints the repo copy's full path, so it says which repo a file belongs to.
 
 ## Offer a choice per file
 

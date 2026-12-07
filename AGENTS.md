@@ -18,13 +18,13 @@ When working ALWAYS start by making a markdown plan in thoughts/ unless the user
 
 DO NOT READ the .env file, it contains secrets that should NEVER be in the claude context They are part of the ENV VARs, so you can use them (WITHOUT READING THEM INTO CONTEXT)
 
-## Omarchy
+## Linux desktop (separate repo)
 
-Some Linux machines run Omarchy (Arch + Hyprland); others (macOS, WSL, work machines) don't. Everything Omarchy-specific (Hyprland, the Omarchy bar/shell, themes and hooks, MangoHud, dictation (Superwhisper, Voxtype fallback), per-machine setup, things to check after `omarchy update`) is documented in `omarchy.md`, not here.
+Everything desktop-specific (Hyprland, the Omarchy bar/shell, themes and hooks, MangoHud, Steam and gaming, dictation, per-machine monitor config, /etc and boot config, things to check after `omarchy update`) lives in a separate repo, **`kyeotic/linux-desktop`, cloned at `~/dev/linux-desktop`** (override: `LINUX_DESKTOP_ROOT`). It's only cloned on personal Linux desktops, never on work machines, so nothing desktop-specific goes in this repo.
 
-- **On an Omarchy machine, read `omarchy.md` before answering any OS question or doing any OS task**: desktop, window manager, bar, themes, monitors, input, audio, gaming, dictation, apps, packages, services, system config, troubleshooting. You're on Omarchy if `command -v omarchy` succeeds (the kernel name from `uname -r` also contains `omarchy`)
-- On any machine, also read it before touching Omarchy config in this repo (`.config/hypr`, `.config/omarchy`, `.config/MangoHud`, `.config/voxtype`, `config-linux/omarchy`, `home/.local/share/applications/discord.desktop`). Those files are stowed everywhere but only used on Omarchy
-- Put new Omarchy-specific notes in `omarchy.md` and keep this file platform-general
+- **On a machine with `~/dev/linux-desktop`, read its `AGENTS.md` and `omarchy.md` before answering any OS question or doing any OS task**: desktop, window manager, bar, themes, monitors, input, audio, gaming, dictation, apps, packages, services, system config, troubleshooting
+- This repo loads it only where it's cloned: `scripts/stow-packages` adds its stow packages (and `hosts/<hostname>/config` for the current host), `.zshrc` sources its `zsh/*.zsh`, `scripts/install_apps` runs its `install`, and `scripts/init` offers to clone it (Linux, not WSL)
+- The plan for moving the desktop from Omarchy to CachyOS is `thoughts/cachyos-migration.md`
 
 ## Setup & Installation
 
@@ -37,9 +37,9 @@ The `scripts/` directory contains the installation pipeline (all steps are idemp
 - `setup-nas-mounts` - Linux only. Mounts KYE-NAS SMB shares (`nas`, `media`, `apps`) at `/mnt/<share>` via a marker-tagged fstab block with `x-systemd.automount`, using `~/.smb-share` (vault-sync) as credentials. Pins `kye-nas` in `/etc/hosts` via `nmblookup` when it doesn't resolve, and adds GTK bookmarks. Also available as the `setup-nas-mounts` shell function
 - `setup-espanso` - Linux only (macOS uses its built-in text replacement). Installs espanso (text expander, AutoHotkey-style hotstrings; AutoKey is X11-only so it doesn't work on Hyprland). AUR `espanso-wayland-git`/`espanso-x11-git` (built from source; the `-bin` Debian builds segfault in wxWidgets on Arch and are removed if present) by `$XDG_SESSION_TYPE`, plus `sudo setcap cap_dac_override+p` on Wayland, re-applied after every upgrade by a pacman hook it installs (`/etc/pacman.d/hooks/espanso-setcap.hook`). Registers and starts the service, and on Wayland enables `espanso-resume.service` (`config-linux/systemd/user/`), which restarts espanso after every resume because it stops seeing keys once the keyboard is reset on wake. Hotstrings live in `.config/espanso/match/base.yml`. Also available as the `setup-espanso` shell function
 - `install_shell` - Installs zsh; on Linux runs `brew bundle --file=Brewfile.linux`; on macOS runs `darwin-rebuild switch`
-- `install_apps` - Installs tools not in Homebrew (deno, rust, tfswitch, nvm, kitty, claude; on Linux: fonts, and mangohud via the distro package manager; on Omarchy: udev rules from `config-linux/udev/rules.d/`)
-- `stow` - Creates symlinks via GNU Stow mapping `home/` → `~/` and `.config/` → `~/.config/`; on Linux only, also `config-linux/` → `~/.config/`. A real file or dir in the way is moved to `~/.local/state/dotfiles/backup/<timestamp>/` (same path relative to `~`), and the repo version is linked
-- `stow-drift` - For a stowed file that something replaced with a real copy (e.g. an Omarchy migration, which rewrites configs with `mv`): backs the copy up, copies a changed copy into the repo when the repo file is tracked and has no uncommitted changes (review with `git diff`), then runs `stow` to re-link. Never run by `stow`, since on a fresh machine those real files are distro defaults. Runs after every `omarchy update` via an Omarchy hook (see `omarchy.md`). `stow-drift --list` only prints what drifted. On Omarchy, `stow-drift-watch` (a user service) toasts when drift happens, and clicking it runs `stow-drift-agent`, which opens the default coding agent with the diffs and the `stow-drift` skill; nothing is re-linked automatically
+- `install_apps` - Installs tools not in Homebrew (deno, rust, tfswitch, nvm, kitty, claude; on Linux: fonts, and mangohud via the distro package manager; runs the linux-desktop repo's `install` where it's cloned)
+- `stow` - Creates symlinks via GNU Stow for every package `scripts/stow-packages` lists: `home/` → `~/` and `.config/` → `~/.config/`; on Linux only, also `config-linux/` → `~/.config/`, plus the linux-desktop repo's packages where it's cloned. A real file or dir in the way is moved to `~/.local/state/dotfiles/backup/<timestamp>/` (same path relative to `~`), and the repo version is linked
+- `stow-drift` - For a stowed file that something replaced with a real copy (e.g. an Omarchy migration, which rewrites configs with `mv`): backs the copy up, copies a changed copy into the repo when the repo file is tracked and has no uncommitted changes (review with `git diff`), then runs `stow` to re-link. Never run by `stow`, since on a fresh machine those real files are distro defaults. Covers every package in `scripts/stow-packages`, so drift in the linux-desktop repo is copied back there. Runs after every `omarchy update` via an Omarchy hook in that repo. `stow-drift --list` only prints what drifted. On Omarchy, `stow-drift-watch` (a user service) toasts when drift happens, and clicking it runs `stow-drift-agent`, which opens the default coding agent with the diffs and the `stow-drift` skill; nothing is re-linked automatically
 
 To re-link after changes: `~/dotfiles/scripts/stow`
 
@@ -58,9 +58,9 @@ macOS GUI apps are in `Brewfile` (casks only), applied by `scripts/install_apps`
 
 ## Repository Structure
 
-- **`home/`** - Files symlinked to `~/` (`.zshrc`, `.zsh_aliases`, `.zsh_functions`, `.zsh_omarchy`, `.zsh_git`, `.gitconfig`, `.starship-rc`). `.claude/CLAUDE.md` is the global Claude Code instructions file (e.g. use `pkexec` rather than `sudo` on Linux, since the agent's shell has no TTY); only the file is linked, since `~/.claude` is a real directory.
+- **`home/`** - Files symlinked to `~/` (`.zshrc`, `.zsh_aliases`, `.zsh_functions`, `.zsh_git`, `.gitconfig`, `.starship-rc`). `.claude/CLAUDE.md` is the global Claude Code instructions file (e.g. use `pkexec` rather than `sudo` on Linux, since the agent's shell has no TTY); only the file is linked, since `~/.claude` is a real directory.
 - **`.config/`** - Files symlinked to `~/.config/` (starship, kitty, ghostty, direnv, espanso).
-- **`config-linux/`** - Linux-only files symlinked to `~/.config/` (macOS never gets them). Same stow dir and target as `.config/`, so a dir both packages share is unfolded into per-file links. Holds `ghostty/linux.conf`, which `.config/ghostty/config` loads with `config-file = ?linux.conf` (Ghostty has no per-OS conditionals); the `?` makes it optional, so it's skipped on macOS. `config-linux/udev/rules.d/` is the exception: on Omarchy, `scripts/install_apps` copies those rules into `/etc/udev/rules.d/` (see `omarchy.md`).
+- **`config-linux/`** - Linux-only files symlinked to `~/.config/` (macOS never gets them). Same stow dir and target as `.config/`, so a dir both packages share is unfolded into per-file links. Holds `ghostty/linux.conf`, which `.config/ghostty/config` loads with `config-file = ?linux.conf` (Ghostty has no per-OS conditionals); the `?` makes it optional, so it's skipped on macOS.
 - **`scripts/`** - Installation and setup scripts (all bash, idempotent)
 - **`nix/`** - nix-darwin flake for macOS (`flake.nix`, `home.nix`, `darwin.nix`, `switch`)
 - **`Brewfile.linux`** - Homebrew CLI packages for Linux (and macOS via install_apps)
@@ -69,7 +69,7 @@ macOS GUI apps are in `Brewfile` (casks only), applied by `scripts/install_apps`
 
 ## Key Conventions
 
-- Shell config is split across `.zshrc` (main), `.zsh_aliases` (aliases), `.zsh_functions` (functions), `.zsh_omarchy` (Omarchy-only functions, sourced only when `omarchy` is on PATH; see `omarchy.md`), `.zsh_git` (git helpers), and `.starship-rc` (prompt env setup)
+- Shell config is split across `.zshrc` (main), `.zsh_aliases` (aliases), `.zsh_functions` (functions), the linux-desktop repo's `zsh/*.zsh` (sourced only where it's cloned), `.zsh_git` (git helpers), and `.starship-rc` (prompt env setup)
 - `.zsh_aliases` and `.zsh_git` load only in interactive shells, so coding agents get real commands: Claude Code builds its shell snapshot with `zsh -c -l`, which still sources `.zshrc`. Keep PATH and env setup out of those two files, since agent shells never load them. A shell's snapshot is taken at session start, so changes apply to new sessions
 - `.starship-rc` sources nix-daemon.sh on macOS, initializes starship, sources zsh-autosuggestions and adds completions to fpath from `~/.nix-profile/share/` (macOS, nix) or `$(brew --prefix)/share/` (Linux/WSL)
 - Platform detection via `uname` (Darwin vs Linux); no NixOS-specific branches remain
