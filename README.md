@@ -75,3 +75,17 @@ Re-link after adding new dotfiles:
 ```bash
 ~/dotfiles/scripts/stow
 ```
+
+## Common Tasks (just)
+
+Once the first install has run, the `justfile` has shortcuts for the scripts. Run `just` inside the repo to list them:
+
+```bash
+just install            # run the full bootstrap again (idempotent)
+just packages           # what this machine gets
+just packages-install   # install anything missing
+just stow               # re-link dotfiles
+just drift --list       # stowed files that were replaced by real copies
+```
+
+`just` is installed by `packages.yaml`, so a new machine starts with the bootstrap command above, not with `just`.

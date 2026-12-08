@@ -46,6 +46,17 @@ The `scripts/` directory contains the installation pipeline (all steps are idemp
 
 To re-link after changes: `~/dotfiles/scripts/stow`
 
+### justfile
+
+The `justfile` at the repo root has shortcuts for the common scripts; run `just` to list them. `just` is itself installed by `packages.yaml`, so a fresh machine starts with the bootstrap command or `scripts/install`, never with `just`. Recipes only call the scripts (no logic of their own) and resolve paths with `justfile_directory()`, so they work from any subdirectory:
+
+- `just install` - `scripts/install`, the full idempotent bootstrap; `just init` - `scripts/init`
+- `just packages [args]` - `scripts/packages` (default `list`); `just packages-install [methods]`; `just brew-up`
+- `just stow`, `just drift [--list]` (`scripts/stow-drift`), `just secrets` (`vault-sync sync`), `just profile`
+- `just nix-switch` - macOS only (`[macos]` attribute)
+
+When adding a script that is run by hand, add a recipe for it.
+
 ## Package Management
 
 `packages.yaml` is the single list of what gets installed. One entry per app, keyed by name:
@@ -90,6 +101,7 @@ nix-darwin manages system defaults only (dock, keyboard, trackpad) in `nix/darwi
 - **`config-linux/`** - Linux-only files symlinked to `~/.config/` (macOS never gets them). Same stow dir and target as `.config/`, so a dir both packages share is unfolded into per-file links. Holds `ghostty/linux.conf`, which `.config/ghostty/config` loads with `config-file = ?linux.conf` (Ghostty has no per-OS conditionals); the `?` makes it optional, so it's skipped on macOS. `config-linux/udev/rules.d/` is the exception: on Omarchy, `scripts/install_apps` copies those rules into `/etc/udev/rules.d/` (see `omarchy.md`).
 - **`scripts/`** - Installation and setup scripts (all bash, idempotent)
 - **`nix/`** - nix-darwin flake for macOS system defaults (`flake.nix`, `darwin.nix`, `switch`)
+- **`justfile`** - `just` recipes wrapping the common scripts (see Setup & Installation)
 - **`packages.yaml`** - Every app and package to install, with its install method and work/personal target (see Package Management)
 - **`.agents/`** - Agent-agnostic coding-agent skills (`.agents/skills/`), symlinked per-target into `~/.claude/skills`, `~/.codex/skills` and `~/.agents/skills` (the shared location Amp and others read; Claude Code doesn't); add one with `scripts/agent-skill add <name>`, rename one with `scripts/agent-skill rename <old> <new>`, see `.agents/README.md`. Work-private skills live in a separate private repo with the same layout (`~/dev/tkye-nourish/.agents`), added as an extra root via `AGENT_SKILL_ROOTS` in `~/.localrc`; later roots override earlier ones on name collisions
 
