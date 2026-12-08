@@ -76,6 +76,8 @@ inetutils:
 - `packages list` - what this machine gets; `--profile work|personal` and `--os mac|linux` show another machine's set, `--all` shows everything. Also validates the manifest (unknown values, duplicate names, missing installer scripts, bad `depends_on`)
 - `packages install [brew] [cask] [system] [script]` - installs what's missing for those methods (default all). Installs Homebrew and `yq` (used to read the manifest) when absent. `brew-up` is an alias for `packages install brew cask`
 
+The file has three sections, each in alphabetical order: Apps, CLI tools, then Fonts last. An entry goes in the section for what it is, not how it is installed (`kitty` is a script install but sits under Apps).
+
 To add or remove something, edit `packages.yaml` and run `packages install`. Nothing is uninstalled when an entry is removed or a machine's profile excludes it.
 
 ### macOS system defaults
