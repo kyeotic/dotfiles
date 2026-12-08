@@ -1,0 +1,6 @@
+# Sourced at the top of every installer. Warns when one is run by hand: only
+# scripts/packages runs the installers an entry lists under depends_on in packages.yaml.
+if [ -z "${DOTFILES_PACKAGES_RUN:-}" ]; then
+    echo "warning: $(basename "$0") was run directly, so anything it depends on (depends_on in" >&2
+    echo "         packages.yaml) was not installed first. Use: ~/dotfiles/scripts/packages install script" >&2
+fi

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+
+. "$(dirname "${BASH_SOURCE[0]}")/_guard"
+
+# Check the binary directly; command -v cargo fails if ~/.cargo/bin is not yet in PATH
+if [ ! -f "$HOME/.cargo/bin/cargo" ]; then
+    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path
+fi

@@ -1,0 +1,147 @@
+# Everything scripts/packages installs, one entry per app.
+#
+#   method: how it is installed. One value or a list; every method that applies to the
+#           machine's OS runs. Default: brew
+#             brew    Homebrew formula (macOS and Linux)
+#             cask    Homebrew cask (macOS only)
+#             system  distro package: pacman, dnf or rpm-ostree (Linux only)
+#             script  scripts/installers/<name> (macOS and Linux)
+#   target: all (default), personal or work. Which machines get it; see scripts/profile
+#   os:     mac or linux. Only needed when the method doesn't already imply it
+#   depends_on: entries that must be installed first, one name or a list. An installer
+#           script runs after the scripts it depends on; order in this file doesn't matter
+#
+# `scripts/packages list` shows what this machine gets; `scripts/packages install` applies it.
+
+# --- Apps ---
+brave-browser:
+  method: cask
+clipy:
+  method: cask
+discord:
+  method: cask
+  target: personal
+docker-desktop:
+  method: cask
+ghostty:
+  # Fedora has no ghostty package; scripts/packages adds the COPR first
+  method: [cask, system]
+google-drive:
+  method: cask
+  target: personal
+kap:
+  method: cask
+kitty:
+  method: script
+mangohud:
+  # Vulkan layer, must be registered system-wide; feeds the Omarchy gamestats bar widget
+  method: system
+  target: personal
+obsidian:
+  method: cask
+pika:
+  method: cask
+raycast:
+  method: cask
+rectangle:
+  method: cask
+signal:
+  method: cask
+  target: personal
+spotify:
+  method: cask
+  target: personal
+visual-studio-code:
+  method: cask
+
+# --- CLI tools ---
+ansible:
+awscli:
+bat:
+bws:
+  # Bitwarden Secrets CLI, built with cargo
+  method: script
+  target: personal
+  depends_on: [rust]
+cargo-release:
+claude:
+  method: script
+cloudflared:
+  target: personal
+copier:
+deno:
+  method: script
+direnv:
+dive:
+docker:
+  # Docker Engine + Compose plugin; macOS gets the docker-desktop cask
+  method: script
+  os: linux
+eza:
+fd:
+findutils:
+fzf:
+gcc:
+gettext:
+gh:
+git:
+hugo:
+  target: personal
+inetutils:
+  os: mac # telnet and friends, which macOS no longer ships
+jq:
+just:
+luarocks:
+nano:
+  # brew's nano is only on the user's PATH; root (pkexec/sudo) needs the system one
+  method: [brew, system]
+ncdu:
+neovim:
+nvm:
+  method: script
+openssl:
+pcre:
+pcre2:
+pnpm:
+podman:
+python:
+rclone:
+readline:
+ripgrep:
+rust:
+  method: script
+stack-sync:
+  method: script
+  target: personal
+starship:
+stow:
+syncthing:
+  target: personal
+tfswitch:
+  method: script
+tmux:
+tree:
+unzip:
+vault-sync:
+  method: script
+  target: personal
+watch:
+watchman:
+wget:
+yq:
+zsh-autosuggestions:
+zsh-completions:
+
+# --- Fonts ---
+font-fira-code-nerd-font:
+  method: cask
+font-hack-nerd-font:
+  method: cask
+font-jetbrains-mono-nerd-font:
+  method: cask
+font-meslo-lg-nerd-font:
+  method: cask
+nerd-fonts:
+  # The same four families on Linux, where Homebrew has no casks
+  method: script
+  os: linux

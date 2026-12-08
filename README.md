@@ -25,52 +25,53 @@ If the repo is already cloned, run the init pipeline directly:
 
 ## Package Management
 
-### Linux — Homebrew (`Brewfile.linux`)
+Everything that gets installed is listed in [`packages.yaml`](packages.yaml), one entry per app:
 
-All CLI tools on Linux are managed via [Linuxbrew](https://brew.sh/) in `Brewfile.linux`.
-
-To add/remove packages, edit `Brewfile.linux` and apply:
-
-```bash
-brew-up
+```yaml
+bat:                        # Homebrew formula, every machine (the defaults)
+ghostty:
+  method: [cask, system]    # cask on macOS, distro package on Linux
+mangohud:
+  method: system
+  target: personal          # skipped on work machines
+deno:
+  method: script            # scripts/installers/deno
 ```
 
-### macOS — nix-darwin (`nix/home.nix`)
+| `method` | Installs with | Where |
+| --- | --- | --- |
+| `brew` (default) | Homebrew formula | macOS, Linux |
+| `cask` | Homebrew cask | macOS |
+| `system` | pacman, dnf or rpm-ostree | Linux |
+| `script` | `scripts/installers/<name>` | macOS, Linux |
 
-CLI tools on macOS are managed via [nix-darwin](https://github.com/LnL7/nix-darwin) + home-manager in `nix/home.nix`. System defaults (dock, keyboard, trackpad) are in `nix/darwin.nix`.
+`target: personal` keeps an entry off work machines. A machine is a work machine when `DOTFILES_PROFILE=work` is exported in `~/.localrc`, or its username is one of the work accounts in `scripts/profile`.
 
-To apply changes:
+```bash
+packages list                               # what this machine gets
+packages list --profile work --os linux     # what another machine would get
+packages install                            # install anything missing
+brew-up                                     # only the Homebrew formulae and casks
+```
+
+After editing `packages.yaml`, run `packages install`. Removing an entry doesn't uninstall it.
+
+### macOS system defaults
+
+Dock, keyboard and trackpad settings are managed by [nix-darwin](https://github.com/LnL7/nix-darwin) in `nix/darwin.nix`. Nix installs no packages. To apply changes:
 
 ```bash
 nix-switch
 ```
 
-### Packages not in Homebrew
-
-These tools use their own curl installers (managed in `scripts/install_apps`):
-- **deno** — curl installer
-- **rust** — rustup
-- **tfswitch** — curl installer
-- **nvm** — curl installer
-- **kitty** — curl installer
-- **claude** — curl installer
-
 ## Dotfile Symlinks (Stow)
 
 [GNU Stow](https://www.gnu.org/software/stow/) manages symlinks from this repo into your home directory:
 - `home/` maps to `~/` (`.zshrc`, `.zsh_aliases`, `.gitconfig`, etc.)
-- `.config/` maps to `~/.config/` (starship, kitty, fish, hypr, etc.)
+- `.config/` maps to `~/.config/` (starship, kitty, ghostty, hypr, etc.)
 
 Re-link after adding new dotfiles:
 
 ```bash
 ~/dotfiles/scripts/stow
-```
-
-## macOS GUI Apps
-
-macOS GUI apps are installed via `Brewfile` (casks only):
-
-```bash
-brew bundle --file=~/dotfiles/Brewfile
 ```

@@ -57,11 +57,6 @@ and restore the repo version.
   - `bindings.lua` unbinds 4.5's Alt+Space dictation toggle, which fired when Space was
     pressed during Left Alt push-to-talk, and keeps F9 (hold) and Super+Ctrl+X. They run
     `omarchy-dictation`, which calls whichever backend is the default (see Dictation).
-  - `bindings.lua` binds Ctrl+Shift+Print to `wayscrollshot` (scrolling screenshots,
-    which Omarchy's screenshot tool can't do). Install it per machine with
-    `yay -S wayscrollshot-bin`; it ships no launcher entry. wayscrollshot runs
-    `grim -s 1`, which captures at logical size (blurry at scale 1.5), so the binding
-    puts `.config/wayscrollshot/grim` first on PATH, a wrapper that drops `-s`.
   - `bindings.lua` rebinds Print and Super+Ctrl+Alt+C (the default screenshot binds)
     to delete `~/.local/state/Omarchy/omasnap/shortcuts-hidden` before running
     `omarchy-capture-screenshot`. Omasnap writes that marker when its Shortcuts card is
@@ -312,7 +307,7 @@ Add `-r 240` to cap at the monitor's refresh rate.
 
 The bar shows `CPU · GPU · VRAM · FPS` while a game runs. All config is in the
 dotfiles (`.config/MangoHud/`, `.config/omarchy/bar/scripts/gamestats`,
-`MANGOHUD=1` in `.config/hypr/hyprland.lua`); `install_apps` installs `mangohud`.
+`MANGOHUD=1` in `.config/hypr/hyprland.lua`); `mangohud` is a `system` entry in `packages.yaml`.
 
 **First-time setup on a new machine:**
 - **Log out and back in** after the first stow. `MANGOHUD=1` is set by Hyprland,

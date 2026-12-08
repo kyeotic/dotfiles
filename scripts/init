@@ -17,12 +17,14 @@ if [[ -f "$HOME/dotfiles/.vault-sync.toml" ]]; then
   fi
 fi
 
-# Offer to clone active personal repos (not wanted on every machine, e.g. work)
+# Offer to clone active personal repos (personal machines only)
 if [[ -t 0 ]]; then
-  printf "\nClone active personal repos into ~/dev? [y/N] "
-  read -r CLONE_REPOS
-  if [[ "$CLONE_REPOS" =~ ^[Yy] ]]; then
-    $HOME/dotfiles/scripts/clone-active
+  if [[ "$($HOME/dotfiles/scripts/profile)" == personal ]]; then
+    printf "\nClone active personal repos into ~/dev? [y/N] "
+    read -r CLONE_REPOS
+    if [[ "$CLONE_REPOS" =~ ^[Yy] ]]; then
+      $HOME/dotfiles/scripts/clone-active
+    fi
   fi
 
   # NAS mounts need the home network and vault creds; Linux only

@@ -1,139 +1,36 @@
 #!/usr/bin/env bash
 
-# This file installs tools not available in Homebrew (or not well-served by it).
+# Installs the apps in packages.yaml that install_shell didn't (casks, system packages,
+# custom installers), then does the machine setup that isn't a package install.
 
-# deno
-if ! command -v deno >/dev/null 2>&1; then
-    curl -fsSL https://deno.land/x/install/install.sh | sh
-fi
+DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PROFILE="$("$DOTFILES_DIR/scripts/profile")"
 
-# Rust — check binary directly; command -v cargo fails if ~/.cargo/bin not yet in PATH
-if [ ! -f "$HOME/.cargo/bin/cargo" ]; then
-    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path
-fi
-# Source cargo env so subsequent steps can use cargo
-[ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
+"$DOTFILES_DIR/scripts/packages" install cask system script
 
-# bws (Bitwarden Secrets CLI, not in nixpkgs)
-if [ ! -f "$HOME/.cargo/bin/bws" ]; then
-    cargo install bws --locked
-fi
-
-# tfswitch (not in nixpkgs)
-if ! command -v tfswitch >/dev/null 2>&1; then
-    mkdir -p "$HOME/.local/bin"
-    curl -L https://raw.githubusercontent.com/warrensbox/terraform-switcher/master/install.sh | bash -s -- -b "$HOME/.local/bin"
-fi
-
-# Match nvm's installer default: $XDG_CONFIG_HOME/nvm when set (e.g. Omarchy), else ~/.nvm
-NVM_DIR="${NVM_DIR:-${XDG_CONFIG_HOME:+$XDG_CONFIG_HOME/nvm}}"
-NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
-if [ ! -f "$NVM_DIR/nvm.sh" ]; then
-    echo "Installing nvm"
-    PROFILE=/dev/null bash -c 'curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash'
-fi
-# Install node 20 independently of the nvm install above: nvm may be present while
-# no node version is installed (e.g. an earlier interrupted run). Without this split,
-# a re-run skips node entirely and npm resolves to the Windows binary on PATH.
-if [ -f "$NVM_DIR/nvm.sh" ] && [ ! -d "$NVM_DIR/versions/node" ]; then
-    echo "Installing node 20"
-    zsh -lic "nvm install 20" # node 20
-    zsh -lic "nvm use 20"
-    zsh -lic "nvm alias default 20"
-fi
-
-# Kitty (doesnt work well from nix)
-# On macOS, kitty installs as an app bundle not in PATH — check the bundle directly
-if ! command -v kitty >/dev/null 2>&1 && [ ! -d "/Applications/kitty.app" ]; then
-    curl -L https://sw.kovidgoyal.net/kitty/installer.sh | sh /dev/stdin
-fi
-
-# Claude (not in nixpkgs)
-if ! command -v claude >/dev/null 2>&1 ; then
-    curl -fsSL https://claude.ai/install.sh | bash
-fi
-
-# stack-sync
-if ! command -v stack-sync >/dev/null 2>&1; then
-    mkdir -p "$HOME/.local/bin"
-    curl -fsSL https://raw.githubusercontent.com/kyeotic/stack-sync/main/install | INSTALL_DIR="$HOME/.local/bin" bash
-fi
-
-# vault-sync
-if ! command -v vault-sync >/dev/null 2>&1; then
-    mkdir -p "$HOME/.local/bin"
-    curl -fsSL https://raw.githubusercontent.com/kyeotic/vault-sync/main/install | INSTALL_DIR="$HOME/.local/bin" bash
-fi
-
-# vault-sync: save BWS machine access token if not already set
-if ! grep -q "BWS_ACCESS_TOKEN=." "$HOME/.bws" 2>/dev/null; then
-    echo ""
-    echo "vault-sync requires a Bitwarden Secrets machine access token."
-    echo "Generate one here:"
-    echo "  https://vault.bitwarden.com/#/sm/28ab20e5-7f26-4962-85fc-b3dd00011d9e/machine-accounts/ff76e921-089d-4af9-b7cf-b3dd0038af59/projects"
-    echo ""
-    printf "Paste your machine access token: "
-    read -r BWS_TOKEN
-    echo "BWS_ACCESS_TOKEN=$BWS_TOKEN" > "$HOME/.bws"
-    echo "Token saved to ~/.bws"
-fi
-
-# Linux: install Nerd Fonts (Linuxbrew doesn't support casks)
-if [[ "$(uname)" == "Linux" ]]; then
-    FONTS_DIR="$HOME/.local/share/fonts"
-    for font in Hack Meslo FiraCode JetBrainsMono; do
-        # Omarchy ships JetBrainsMono; skip any family that is already present
-        if ! fc-list 2>/dev/null | grep -i "$font" | grep -qi "Nerd Font"; then
-            echo "Installing ${font} Nerd Font..."
-            mkdir -p "$FONTS_DIR"
-            tmp=$(mktemp -d)
-            curl -fsSL "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/${font}.zip" \
-                -o "$tmp/${font}.zip"
-            unzip -q "$tmp/${font}.zip" -d "$tmp/${font}"
-            find "$tmp/${font}" -name "*.ttf" -o -name "*.otf" | xargs -I{} cp {} "$FONTS_DIR/"
-            rm -rf "$tmp"
-            fc-cache -f >/dev/null 2>&1
-        fi
+# brew may not be on PATH when this wasn't started from zsh
+if ! command -v brew >/dev/null 2>&1; then
+    for brew_bin in /opt/homebrew/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+        [ -x "$brew_bin" ] && eval "$("$brew_bin" shellenv bash)"
     done
+fi
 
-    # Start syncthing as a systemd user service (installed via Brewfile.linux) — skip on WSL
-    if ! grep -qi microsoft /proc/version 2>/dev/null; then
-        if command -v brew >/dev/null 2>&1 && command -v syncthing >/dev/null 2>&1; then
-            # brew services names the unit sh.brew.syncthing (older versions: homebrew.syncthing)
-            if ! systemctl --user is-enabled sh.brew.syncthing.service >/dev/null 2>&1 \
-                && ! systemctl --user is-enabled homebrew.syncthing.service >/dev/null 2>&1; then
-                brew services start syncthing
-            fi
+# Run syncthing as a brew service (launchd on macOS, systemd user unit on Linux).
+# Personal machines only; skipped on WSL
+if [[ "$PROFILE" == personal ]] && ! grep -qi microsoft /proc/version 2>/dev/null \
+    && command -v brew >/dev/null 2>&1 && command -v syncthing >/dev/null 2>&1; then
+    if [[ "$(uname)" == "Darwin" ]]; then
+        if ! launchctl list 2>/dev/null | grep -q "homebrew.mxcl.syncthing"; then
+            brew services start syncthing
         fi
+    # brew services names the unit sh.brew.syncthing (older versions: homebrew.syncthing)
+    elif ! systemctl --user is-enabled sh.brew.syncthing.service >/dev/null 2>&1 \
+        && ! systemctl --user is-enabled homebrew.syncthing.service >/dev/null 2>&1; then
+        brew services start syncthing
     fi
+fi
 
-    # MangoHud (FPS/stats layer, feeds the Omarchy gamestats bar widget) — not in Homebrew;
-    # it's a Vulkan layer that must be registered system-wide. Skip WSL; Bazzite ships it.
-    if ! command -v mangohud >/dev/null 2>&1 \
-        && ! grep -qi microsoft /proc/version 2>/dev/null \
-        && [ ! -f /run/ostree-booted ]; then
-        if command -v pacman >/dev/null 2>&1; then
-            sudo pacman -S --needed --noconfirm mangohud
-        elif command -v apt-get >/dev/null 2>&1; then
-            sudo apt-get install -y mangohud
-        elif command -v dnf >/dev/null 2>&1; then
-            sudo dnf install -y mangohud
-        fi
-    fi
-
-    # nano from the distro package manager: brew's nano (Brewfile.linux) is only on the user's
-    # PATH, so root (pkexec/sudo) needs the system one. Check the path, since brew's nano
-    # satisfies `command -v`. Omarchy doesn't ship it; skip ostree (immutable, ships nano).
-    if [ ! -x /usr/bin/nano ] && [ ! -f /run/ostree-booted ]; then
-        if command -v pacman >/dev/null 2>&1; then
-            sudo pacman -S --needed --noconfirm nano
-        elif command -v apt-get >/dev/null 2>&1; then
-            sudo apt-get install -y nano
-        elif command -v dnf >/dev/null 2>&1; then
-            sudo dnf install -y nano
-        fi
-    fi
-
+if [[ "$(uname)" == "Linux" ]]; then
     # Omarchy: install udev rules from config-linux/udev (e.g. Keychron WebHID access).
     # Copied, not symlinked: udev can read rules before /home is mounted
     if command -v omarchy >/dev/null 2>&1; then
@@ -161,76 +58,4 @@ if [[ "$(uname)" == "Linux" ]]; then
     if flatpak list --app 2>/dev/null | grep -q com.discordapp.Discord; then
         flatpak override --user --talk-name=org.freedesktop.secrets com.discordapp.Discord
     fi
-
-    # Docker Engine + Compose plugin — skip on WSL (Docker Desktop for Windows provides the socket)
-    if grep -qi microsoft /proc/version 2>/dev/null; then
-        echo "WSL detected: skipping Docker Engine install (use Docker Desktop for Windows)"
-    elif ! command -v docker >/dev/null 2>&1; then
-        if command -v rpm-ostree >/dev/null 2>&1; then
-            # Immutable Fedora (Bazzite, Silverblue) — staged install, requires reboot
-            # docker-compose-plugin requires Docker's official CE repo
-            if [ ! -f /etc/yum.repos.d/docker-ce.repo ]; then
-                sudo curl -fsSL https://download.docker.com/linux/fedora/docker-ce.repo \
-                    -o /etc/yum.repos.d/docker-ce.repo
-            fi
-            echo "Installing Docker CE via rpm-ostree (reboot required to complete)..."
-            rpm-ostree install --idempotent \
-                docker-ce docker-ce-cli containerd.io \
-                docker-buildx-plugin docker-compose-plugin
-            echo "Reboot, then re-run install_apps to finish Docker setup."
-        elif command -v dnf >/dev/null 2>&1; then
-            sudo dnf config-manager --add-repo https://download.docker.com/linux/fedora/docker-ce.repo
-            sudo dnf install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-            sudo systemctl enable --now docker
-            sudo usermod -aG docker "$USER"
-            echo "Docker installed. Log out and back in for group membership to take effect."
-        elif command -v apt-get >/dev/null 2>&1; then
-            curl -fsSL https://get.docker.com | sh
-            sudo usermod -aG docker "$USER"
-            echo "Docker installed. Log out and back in for group membership to take effect."
-        fi
-    elif command -v docker >/dev/null 2>&1; then
-        # docker is present — ensure service is enabled and user is in the group
-        # (handles the post-reboot case on immutable Fedora)
-        if command -v systemctl >/dev/null 2>&1 && ! systemctl is-enabled docker >/dev/null 2>&1; then
-            sudo systemctl enable --now docker
-        fi
-        if ! getent group docker | grep -qw "$USER"; then
-            # usermod silently fails when group is in /usr/lib/group (rpm-ostree base image)
-            # so append directly to /etc/group instead
-            DOCKER_GID=$(getent group docker | cut -d: -f3)
-            if grep -q "^docker:" /etc/group; then
-                sudo sed -i "/^docker:/s/$/,$USER/" /etc/group
-            else
-                echo "docker:x:${DOCKER_GID}:${USER}" | sudo tee -a /etc/group >/dev/null
-            fi
-            echo "Added $USER to docker group. Log out and back in for it to take effect."
-        fi
-    fi
-fi
-
-# Homebrew for macOS (Linux gets brew from install_shell)
-if [[ "$(uname)" == "Darwin" ]] && ! command -v brew >/dev/null 2>&1; then
-    echo "Installing Homebrew..."
-    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-    eval "$(/opt/homebrew/bin/brew shellenv bash)"
-fi
-
-# macOS: install CLI tools and GUI apps via Homebrew
-if [[ "$(uname)" == "Darwin" ]] && command -v brew >/dev/null 2>&1; then
-    DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-
-    # Cache sudo credentials once and keep them alive so each cask install
-    # doesn't prompt separately (each `brew install --cask` calls sudo independently).
-    sudo -v
-    while true; do sudo -n true; sleep 60; kill -0 "$$" || exit; done 2>/dev/null &
-    SUDO_KEEPALIVE_PID=$!
-
-    echo "Installing CLI tools (Brewfile.linux)..."
-    brew bundle --file="$DOTFILES_DIR/Brewfile.linux" --no-upgrade
-
-    echo "Installing GUI apps (Brewfile)..."
-    brew bundle --file="$DOTFILES_DIR/Brewfile" --no-upgrade --force
-
-    kill "$SUDO_KEEPALIVE_PID" 2>/dev/null
 fi

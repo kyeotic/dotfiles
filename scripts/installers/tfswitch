@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+
+. "$(dirname "${BASH_SOURCE[0]}")/_guard"
+
+if ! command -v tfswitch >/dev/null 2>&1; then
+    mkdir -p "$HOME/.local/bin"
+    curl -L https://raw.githubusercontent.com/warrensbox/terraform-switcher/master/install.sh | bash -s -- -b "$HOME/.local/bin"
+fi

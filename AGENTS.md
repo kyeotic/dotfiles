@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-Personal dotfiles repository managing development environment configs across macOS, Linux, and WSL. Uses **GNU Stow** for symlink management. Linux uses **Homebrew** (`Brewfile.linux`) for CLI packages; macOS uses **nix-darwin** (`nix/`) for both packages and system defaults.
+Personal dotfiles repository managing development environment configs across macOS, Linux, and WSL. Uses **GNU Stow** for symlink management. Every app and package is declared once in `packages.yaml` and installed by `scripts/packages` (Homebrew, distro package manager, or a custom installer script), with a work/personal profile deciding what is skipped. macOS also uses **nix-darwin** (`nix/`), for system defaults only.
 
 ALL CHANGES MUST WORK IN: Macos, Linux, WSL (windows linux)
 
@@ -32,12 +32,15 @@ Bootstrap: `curl -fsSL https://raw.githubusercontent.com/kyeotic/dotfiles/HEAD/s
 
 The `scripts/` directory contains the installation pipeline (all steps are idempotent):
 - `install` - Bootstrap script (installs git/curl on Linux, installs Nix on macOS, clones repo, runs init)
-- `init` - Main orchestrator, runs: `install_shell` → `install_apps` → `vault-sync sync` → prompts (default no) to run `clone-active` → on Linux, prompts (default no) to run `setup-nas-mounts` → on Linux (non-WSL), prompts (default no) to run `setup-espanso`
-- `clone-active` - Clones active personal repos into `~/dev` (skips existing); not run automatically since it's unwanted on work machines
+- `init` - Main orchestrator, runs: `install_shell` → `install_apps` → `vault-sync sync` → on personal machines, prompts (default no) to run `clone-active` → on Linux, prompts (default no) to run `setup-nas-mounts` → on Linux (non-WSL), prompts (default no) to run `setup-espanso`
+- `clone-active` - Clones active personal repos into `~/dev` (skips existing); only offered on personal machines
 - `setup-nas-mounts` - Linux only. Mounts KYE-NAS SMB shares (`nas`, `media`, `apps`) at `/mnt/<share>` via a marker-tagged fstab block with `x-systemd.automount`, using `~/.smb-share` (vault-sync) as credentials. Pins `kye-nas` in `/etc/hosts` via `nmblookup` when it doesn't resolve, and adds GTK bookmarks. Also available as the `setup-nas-mounts` shell function
 - `setup-espanso` - Linux only (macOS uses its built-in text replacement). Installs espanso (text expander, AutoHotkey-style hotstrings; AutoKey is X11-only so it doesn't work on Hyprland). AUR `espanso-wayland-git`/`espanso-x11-git` (built from source; the `-bin` Debian builds segfault in wxWidgets on Arch and are removed if present) by `$XDG_SESSION_TYPE`, plus `sudo setcap cap_dac_override+p` on Wayland, re-applied after every upgrade by a pacman hook it installs (`/etc/pacman.d/hooks/espanso-setcap.hook`). Registers and starts the service, and on Wayland enables `espanso-resume.service` (`config-linux/systemd/user/`), which restarts espanso after every resume because it stops seeing keys once the keyboard is reset on wake. Hotstrings live in `.config/espanso/match/base.yml`. Also available as the `setup-espanso` shell function
-- `install_shell` - Installs zsh; on Linux runs `brew bundle --file=Brewfile.linux`; on macOS runs `darwin-rebuild switch`
-- `install_apps` - Installs tools not in Homebrew (deno, rust, tfswitch, nvm, kitty, claude; on Linux: fonts, and mangohud via the distro package manager; on Omarchy: udev rules from `config-linux/udev/rules.d/`)
+- `install_shell` - Installs zsh; on macOS runs `darwin-rebuild switch` (system defaults); runs `packages install brew`; then `stow`
+- `install_apps` - Runs `packages install cask system script`, then the setup that isn't a package install: the syncthing brew service (personal machines, not WSL), on Omarchy the udev rules from `config-linux/udev/rules.d/` and the drift-watch service, and the Discord flatpak override
+- `packages` - Lists and installs what `packages.yaml` declares (see Package Management)
+- `profile` - Prints `work` or `personal` for this machine (see Package Management)
+- `installers/<name>` - One idempotent script per `method: script` entry in `packages.yaml` (deno, rust, bws, tfswitch, nvm, kitty, claude, stack-sync, vault-sync, nerd-fonts, docker). Each checks for itself whether there is anything to do. Run them through `packages install script`, not directly: only the driver installs their `depends_on` first, and they warn (via the sourced `_guard`) when run by hand
 - `stow` - Creates symlinks via GNU Stow mapping `home/` → `~/` and `.config/` → `~/.config/`; on Linux only, also `config-linux/` → `~/.config/`. A real file or dir in the way is moved to `~/.local/state/dotfiles/backup/<timestamp>/` (same path relative to `~`), and the repo version is linked
 - `stow-drift` - For a stowed file that something replaced with a real copy (e.g. an Omarchy migration, which rewrites configs with `mv`): backs the copy up, copies a changed copy into the repo when the repo file is tracked and has no uncommitted changes (review with `git diff`), then runs `stow` to re-link. Never run by `stow`, since on a fresh machine those real files are distro defaults. Runs after every `omarchy update` via an Omarchy hook (see `omarchy.md`). `stow-drift --list` only prints what drifted. On Omarchy, `stow-drift-watch` (a user service) toasts when drift happens, and clicking it runs `stow-drift-agent`, which opens the default coding agent with the diffs and the `stow-drift` skill; nothing is re-linked automatically
 
@@ -45,16 +48,38 @@ To re-link after changes: `~/dotfiles/scripts/stow`
 
 ## Package Management
 
-### Linux
-CLI packages are declared in `Brewfile.linux` (Linuxbrew). To add/remove packages, edit `Brewfile.linux` and run `brew-up` (alias for `brew bundle --file=~/dotfiles/Brewfile.linux --no-upgrade`).
+`packages.yaml` is the single list of what gets installed. One entry per app, keyed by name:
 
-### macOS
-CLI packages and system defaults are managed via nix-darwin. Packages are in `nix/home.nix`, system defaults (dock, keyboard, trackpad) in `nix/darwin.nix`. To apply, run `nix-switch` (alias for `~/dotfiles/nix/switch`).
+```yaml
+bat:                        # defaults: method brew, target all
+ghostty:
+  method: [cask, system]    # every method that applies to the OS runs
+mangohud:
+  method: system
+  target: personal
+inetutils:
+  os: mac
+```
 
-### Both platforms
-Tools not in Homebrew/nixpkgs (deno, rust, tfswitch, nvm, kitty, claude) use their own curl installers in `scripts/install_apps`.
+- `method` (default `brew`), one value or a list:
+  - `brew` - Homebrew formula, macOS and Linux
+  - `cask` - Homebrew cask, macOS only
+  - `system` - distro package via pacman, dnf or rpm-ostree, Linux only. Only missing packages are installed. apt is not covered, so nothing is installed this way on Debian/Ubuntu, WSL included. A name must exist in every one of those managers; a package that needs an extra repo gets it added in `scripts/packages` (the `scottames/ghostty` COPR on Fedora)
+  - `script` - runs `scripts/installers/<name>`, after the installers it lists under `depends_on`
+- `target` (default `all`): `personal` or `work` restricts the entry to machines with that profile
+- `os`: `mac` or `linux`, only for the few entries where the method doesn't already imply it
+- `depends_on`: one name or a list of entries that must be installed first (`bws` depends on `rust`). Script installers run after the scripts they depend on, each once, and are skipped when a dependency fails; order in the file doesn't matter. Dependencies on brew, cask or system entries need no ordering, since those methods always run before scripts. `packages list` rejects a dependency that isn't in the manifest, a cycle, and a dependency that some machine wouldn't get while still getting the dependent
 
-macOS GUI apps are in `Brewfile` (casks only), applied by `scripts/install_apps`.
+`scripts/profile` decides the machine's profile: `$DOTFILES_PROFILE`, else an `export DOTFILES_PROFILE=work|personal` line in `~/.localrc`, else `work` for the usernames listed in the script (`tkye`, `tim.kye`), else `personal`. A Linux work machine needs the `~/.localrc` line.
+
+`scripts/packages` (aliased as `packages`):
+- `packages list` - what this machine gets; `--profile work|personal` and `--os mac|linux` show another machine's set, `--all` shows everything. Also validates the manifest (unknown values, duplicate names, missing installer scripts, bad `depends_on`)
+- `packages install [brew] [cask] [system] [script]` - installs what's missing for those methods (default all). Installs Homebrew and `yq` (used to read the manifest) when absent. `brew-up` is an alias for `packages install brew cask`
+
+To add or remove something, edit `packages.yaml` and run `packages install`. Nothing is uninstalled when an entry is removed or a machine's profile excludes it.
+
+### macOS system defaults
+nix-darwin manages system defaults only (dock, keyboard, trackpad) in `nix/darwin.nix`; it installs no packages. To apply, run `nix-switch` (alias for `~/dotfiles/nix/switch`).
 
 ## Repository Structure
 
@@ -62,18 +87,17 @@ macOS GUI apps are in `Brewfile` (casks only), applied by `scripts/install_apps`
 - **`.config/`** - Files symlinked to `~/.config/` (starship, kitty, ghostty, direnv, espanso).
 - **`config-linux/`** - Linux-only files symlinked to `~/.config/` (macOS never gets them). Same stow dir and target as `.config/`, so a dir both packages share is unfolded into per-file links. Holds `ghostty/linux.conf`, which `.config/ghostty/config` loads with `config-file = ?linux.conf` (Ghostty has no per-OS conditionals); the `?` makes it optional, so it's skipped on macOS. `config-linux/udev/rules.d/` is the exception: on Omarchy, `scripts/install_apps` copies those rules into `/etc/udev/rules.d/` (see `omarchy.md`).
 - **`scripts/`** - Installation and setup scripts (all bash, idempotent)
-- **`nix/`** - nix-darwin flake for macOS (`flake.nix`, `home.nix`, `darwin.nix`, `switch`)
-- **`Brewfile.linux`** - Homebrew CLI packages for Linux (and macOS via install_apps)
-- **`Brewfile`** - Homebrew casks for macOS GUI apps
+- **`nix/`** - nix-darwin flake for macOS system defaults (`flake.nix`, `darwin.nix`, `switch`)
+- **`packages.yaml`** - Every app and package to install, with its install method and work/personal target (see Package Management)
 - **`.agents/`** - Agent-agnostic coding-agent skills (`.agents/skills/`), symlinked per-target into `~/.claude/skills`, `~/.codex/skills` and `~/.agents/skills` (the shared location Amp and others read; Claude Code doesn't); add one with `scripts/agent-skill add <name>`, rename one with `scripts/agent-skill rename <old> <new>`, see `.agents/README.md`. Work-private skills live in a separate private repo with the same layout (`~/dev/tkye-nourish/.agents`), added as an extra root via `AGENT_SKILL_ROOTS` in `~/.localrc`; later roots override earlier ones on name collisions
 
 ## Key Conventions
 
 - Shell config is split across `.zshrc` (main), `.zsh_aliases` (aliases), `.zsh_functions` (functions), `.zsh_omarchy` (Omarchy-only functions, sourced only when `omarchy` is on PATH; see `omarchy.md`), `.zsh_git` (git helpers), and `.starship-rc` (prompt env setup)
 - `.zsh_aliases` and `.zsh_git` load only in interactive shells, so coding agents get real commands: Claude Code builds its shell snapshot with `zsh -c -l`, which still sources `.zshrc`. Keep PATH and env setup out of those two files, since agent shells never load them. A shell's snapshot is taken at session start, so changes apply to new sessions
-- `.starship-rc` sources nix-daemon.sh on macOS, initializes starship, sources zsh-autosuggestions and adds completions to fpath from `~/.nix-profile/share/` (macOS, nix) or `$(brew --prefix)/share/` (Linux/WSL)
+- `.starship-rc` sources nix-daemon.sh on macOS, initializes starship, sources zsh-autosuggestions and adds completions to fpath from `$(brew --prefix)/share/`
 - Platform detection via `uname` (Darwin vs Linux); no NixOS-specific branches remain
-- Username detection via `whoami` selects between personal (`kyeotic`) and work (`tkye`) profiles on macOS
+- `scripts/profile` tells work machines from personal ones (see Package Management); on macOS `whoami` also selects the nix-darwin flake config
 - Machine-local overrides go in `~/.localrc` (sourced by `.zshrc` if present)
 - Shared secrets go in `~/.vault-env`, which `vault-sync sync` writes from this repo's `.vault-sync.toml` and `.zshrc` sources in every zsh, agent shells included. It holds `export` lines such as `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, which project tooling (terraform, wrangler) in repos like foodie and snow-tracker reads from the environment instead of a per-repo `.env`. Processes not started from zsh (desktop launchers, systemd units, cron) don't get these vars, and open shells keep the old values until restarted or re-sourced. Never read the file into context
 - Git config includes a conditional include for `.gitconfig.work` based on workspace path

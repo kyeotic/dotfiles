@@ -1,4 +1,4 @@
-{ lib, username, isWork ? false, ... }:
+{ username, ... }:
 
 {
   # Required by nix-darwin (do not change after initial install)
