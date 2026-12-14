@@ -48,6 +48,16 @@ desktop:
 dictation:
     "{{ root }}/arch/setup-dictation"
 
+# Switch the mouse cursor theme/size: no args lists, `pick` is a live picker; Linux only
+[linux]
+cursor *args:
+    "{{ root }}/arch/cursor-theme" {{ args }}
+
+# Install the boot splash theme with arch/plymouth/background.png (disk-unlock screen); Linux only
+[linux]
+plymouth:
+    "{{ root }}/arch/setup-plymouth"
+
 # Recover stowed files that were replaced by real copies (--list only prints them)
 drift *args:
     "{{ root }}/scripts/stow-drift" {{ args }}

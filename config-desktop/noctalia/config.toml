@@ -48,7 +48,7 @@ polkit_agent = true
 settings_show_advanced = true
 
     [shell.greeter_sync]
-    auto_sync = false
+    auto_sync = true
 
     [shell.panel]
     open_near_click_control_center = true
@@ -106,6 +106,14 @@ wallpaper_scheme = "m3-tonal-spot"
 
     [theme.templates]
     builtin_ids = [ "btop", "gtk3", "gtk4", "kcolorscheme", "kitty", "qt", "alacritty" ]
+
+    # Ghostty from the shipped template, as a user template: the builtin "ghostty" id's hook appends
+    # `theme = noctalia` to ~/.config/ghostty/config, the shared repo file macOS also loads.
+    # linux.conf loads the output with `config-file = ?themes/noctalia`.
+    [theme.templates.user.ghostty_theme]
+    input_path = "/usr/share/noctalia/assets/templates/ghostty/ghostty"
+    output_path = "$XDG_CONFIG_HOME/ghostty/themes/noctalia"
+    post_hook = "bash /usr/share/noctalia/assets/templates/ghostty/reload.sh"
 
 [widget.clock]
 color = "secondary"

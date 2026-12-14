@@ -1,6 +1,8 @@
 hl.config({
     dwindle = {
         preserve_split = true,
+        -- New windows open right of / below the focused one, not on whichever side the mouse is
+        force_split = 2,
     },
     ecosystem = {
         no_update_news = true,
@@ -10,6 +12,10 @@ hl.config({
         col = {
             splash = CACHYLGREEN,
         },
+        -- No built-in anime wallpaper/logo flashing before Noctalia draws the real wallpaper
+        disable_hyprland_logo = true,
+        disable_splash_rendering = true,
+        force_default_wallpaper = 0,
         middle_click_paste = false,
         enable_swallow = true,
         swallow_regex = "(kitty|ghostty|[Kk]onsole|Alacritty|gnome-terminal|xfce[0-9]?-terminal)",

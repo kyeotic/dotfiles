@@ -1,0 +1,163 @@
+#!/usr/bin/env bash
+
+# Switch the Hyprland desktop's mouse cursor theme and size in one step: applies it to the
+# running session (hyprctl, GTK's gsettings, and the systemd/dbus environment that launcher
+# apps start with) and saves it in ~/.config/uwsm/env (config-desktop/uwsm/env), which sets
+# it at login.
+#
+#   cursor-theme                          list installed themes (* = current)
+#   cursor-theme <theme> [size] [xtheme]  switch to <theme>, optionally at <size>
+#   cursor-theme size <n>                 keep the theme, change the size
+#   cursor-theme pick [size]              fzf picker: each theme is shown live as you
+#                                         move, Enter keeps it, Esc puts the old one back
+#
+# A hyprcursor-only theme (no cursors/ dir, e.g. rose-pine-hyprcursor) can't be used by
+# GTK and XWayland apps, so they keep the current XCursor theme, or [xtheme] if given.
+# Apps already running keep their old cursor until restarted.
+
+set -euo pipefail
+
+ENV_FILE="$HOME/.config/uwsm/env"
+ICON_DIRS=("${XDG_DATA_HOME:-$HOME/.local/share}/icons" "$HOME/.icons" /usr/share/icons)
+self="$(readlink -f "${BASH_SOURCE[0]}")"
+
+die() { echo "cursor-theme: $*" >&2; exit 1; }
+
+# Value of an `export NAME=...` line in the env file, else the environment.
+saved() {
+  local v=""
+  [[ -f $ENV_FILE ]] && v="$(sed -n "s/^export $1=\"\{0,1\}\([^\"]*\)\"\{0,1\}$/\1/p" "$ENV_FILE" | tail -1)"
+  [[ -n $v ]] || v="${!1:-}"
+  echo "$v"
+}
+
+theme_dir() {
+  local d
+  for d in "${ICON_DIRS[@]}"; do
+    [[ -d $d/$1 ]] && { echo "$d/$1"; return; }
+  done
+  return 1
+}
+has_xcursor() { [[ -d $1/cursors ]]; }
+has_hyprcursor() { [[ -f $1/manifest.hl || -f $1/manifest.toml ]]; }
+
+# Installed cursor themes, one per line: name TAB kinds
+themes() {
+  local d t kinds
+  for d in "${ICON_DIRS[@]}"; do
+    [[ -d $d ]] || continue
+    for t in "$d"/*/; do
+      t="${t%/}"
+      kinds=""
+      has_hyprcursor "$t" && kinds="hyprcursor"
+      has_xcursor "$t" && kinds="${kinds:+$kinds+}xcursor"
+      [[ -n $kinds ]] && printf '%s\t%s\n' "${t##*/}" "$kinds"
+    done
+  done | sort -u -t$'\t' -k1,1
+}
+
+list() {
+  local cur_h cur_x name kinds mark
+  cur_h="$(saved HYPRCURSOR_THEME)"
+  cur_x="$(saved XCURSOR_THEME)"
+  while IFS=$'\t' read -r name kinds; do
+    mark=" "
+    [[ $name == "$cur_h" || $name == "$cur_x" ]] && mark="*"
+    printf '%s %-38s %s\n' "$mark" "$name" "$kinds"
+  done < <(themes)
+  echo "size: $(saved HYPRCURSOR_SIZE)"
+}
+
+# apply <theme> <size> <xtheme>: the running session only.
+apply() {
+  local theme="$1" size="$2" xtheme="$3"
+  if command -v hyprctl >/dev/null 2>&1 && [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+    hyprctl setcursor "$theme" "$size" >/dev/null
+  fi
+  if command -v gsettings >/dev/null 2>&1; then
+    gsettings set org.gnome.desktop.interface cursor-theme "$xtheme"
+    gsettings set org.gnome.desktop.interface cursor-size "$size"
+  fi
+  # Apps started from the launcher run as systemd units with this environment.
+  dbus-update-activation-environment --systemd \
+    HYPRCURSOR_THEME="$theme" HYPRCURSOR_SIZE="$size" \
+    XCURSOR_THEME="$xtheme" XCURSOR_SIZE="$size" 2>/dev/null || true
+}
+
+# save <theme> <size> <xtheme>: rewrite the env file's cursor lines, atomically, in the
+# file the stow link points at (renaming onto the link would replace it with a copy).
+save() {
+  local file tmp
+  file="$(readlink -f "$ENV_FILE")"
+  [[ -f $file ]] || die "$ENV_FILE not found (run scripts/stow)"
+  tmp="$(mktemp "$file.XXXXXX")"
+  awk -v ht="$1" -v sz="$2" -v xt="$3" '
+    function line(name, value) { seen[name] = 1; return "export " name "=" value }
+    /^export HYPRCURSOR_THEME=/ { print line("HYPRCURSOR_THEME", "\"" ht "\""); next }
+    /^export HYPRCURSOR_SIZE=/  { print line("HYPRCURSOR_SIZE", sz); next }
+    /^export XCURSOR_THEME=/    { print line("XCURSOR_THEME", "\"" xt "\""); next }
+    /^export XCURSOR_SIZE=/     { print line("XCURSOR_SIZE", sz); next }
+    { print }
+    END {
+      if (!("HYPRCURSOR_THEME" in seen)) print "export HYPRCURSOR_THEME=\"" ht "\""
+      if (!("HYPRCURSOR_SIZE" in seen))  print "export HYPRCURSOR_SIZE=" sz
+      if (!("XCURSOR_THEME" in seen))    print "export XCURSOR_THEME=\"" xt "\""
+      if (!("XCURSOR_SIZE" in seen))     print "export XCURSOR_SIZE=" sz
+    }' "$file" > "$tmp"
+  chmod --reference="$file" "$tmp"
+  mv "$tmp" "$file"
+}
+
+# resolve <theme> [xtheme]: prints the XCursor theme to pair with <theme>.
+resolve_xtheme() {
+  local dir
+  dir="$(theme_dir "$1")" || die "no cursor theme named '$1' (run cursor-theme to list them)"
+  has_xcursor "$dir" || has_hyprcursor "$dir" || die "'$1' is not a cursor theme"
+  if [[ -n ${2:-} ]]; then
+    has_xcursor "$(theme_dir "$2")" 2>/dev/null || die "'$2' is not an XCursor theme"
+    echo "$2"
+  elif has_xcursor "$dir"; then
+    echo "$1"
+  else
+    saved XCURSOR_THEME
+  fi
+}
+
+check_size() { [[ $1 =~ ^[0-9]+$ ]] && (( $1 >= 8 && $1 <= 256 )) || die "size must be a number from 8 to 256"; }
+
+set_theme() {
+  local theme="$1" size="${2:-$(saved HYPRCURSOR_SIZE)}" xtheme
+  size="${size:-24}"
+  check_size "$size"
+  xtheme="$(resolve_xtheme "$theme" "${3:-}")"
+  apply "$theme" "$size" "$xtheme"
+  save "$theme" "$size" "$xtheme"
+  echo "cursor: $theme, size $size$([[ $xtheme != "$theme" ]] && echo " (GTK/XWayland apps: $xtheme)")"
+}
+
+pick() {
+  command -v fzf >/dev/null 2>&1 || die "fzf is not installed"
+  local size="${1:-$(saved HYPRCURSOR_SIZE)}" old_h old_x choice
+  size="${size:-24}"
+  check_size "$size"
+  old_h="$(saved HYPRCURSOR_THEME)"
+  old_x="$(saved XCURSOR_THEME)"
+  if choice="$(themes | fzf --delimiter='\t' --with-nth=1,2 --prompt="cursor (size $size)> " \
+      --header='move to try it, Enter keeps it, Esc cancels' \
+      --bind "focus:execute-silent('$self' --preview {1} $size)")"; then
+    set_theme "${choice%%$'\t'*}" "$size"
+  else
+    apply "$old_h" "$(saved HYPRCURSOR_SIZE)" "$old_x"
+    echo "cursor: unchanged ($old_h)"
+  fi
+}
+
+case "${1:-}" in
+  ""|list) list ;;
+  -h|--help|help) sed -n '3,17s/^# \{0,1\}//p' "$self" ;;
+  size) [[ -n ${2:-} ]] || die "usage: cursor-theme size <n>"
+        set_theme "$(saved HYPRCURSOR_THEME)" "$2" "$(saved XCURSOR_THEME)" ;;
+  pick) pick "${2:-}" ;;
+  --preview) apply "$2" "$3" "$(resolve_xtheme "$2")" ;;   # used by pick
+  *) set_theme "$@" ;;
+esac

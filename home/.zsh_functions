@@ -118,6 +118,14 @@ function setup-desktop {
   ~/dotfiles/arch/setup-desktop "$@"
 }
 
+function setup-plymouth {
+  ~/dotfiles/arch/setup-plymouth "$@"
+}
+
+function cursor-theme {
+  ~/dotfiles/arch/cursor-theme "$@"
+}
+
 function omarchy-pkg {
   ~/dotfiles/arch/omarchy-pkg "$@"
 }

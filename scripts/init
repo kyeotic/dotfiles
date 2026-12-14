@@ -47,14 +47,25 @@ if [[ -t 0 ]]; then
     fi
   fi
 
-  # Desktop tools from Omarchy's repo (Omasnap); needs sudo. Personal Arch desktops only
+  # Desktop tools (Omasnap from Omarchy's repo, AUR cursor themes); needs sudo. Personal Arch desktops only
   if [[ "$(uname)" == "Linux" ]] && command -v pacman >/dev/null 2>&1 \
       && ! grep -qi microsoft /proc/version 2>/dev/null \
-      && [[ "$($HOME/dotfiles/scripts/profile)" == personal ]] && ! command -v omasnap >/dev/null 2>&1; then
-    printf "\nInstall the desktop tools (Omasnap screenshots)? [y/N] "
+      && [[ "$($HOME/dotfiles/scripts/profile)" == personal ]] \
+      && $HOME/dotfiles/arch/setup-desktop --check | grep -q '^would'; then
+    printf "\nInstall the desktop tools (Omasnap screenshots, cursor themes)? [y/N] "
     read -r SETUP_DESKTOP
     if [[ "$SETUP_DESKTOP" =~ ^[Yy] ]]; then
       $HOME/dotfiles/arch/setup-desktop || echo "desktop tools setup failed; rerun setup-desktop later"
+    fi
+  fi
+
+  # Boot splash with our background (disk-unlock screen); needs sudo. Personal CachyOS desktops only
+  if [[ "$(uname)" == "Linux" ]] && [[ "$($HOME/dotfiles/scripts/profile)" == personal ]] \
+      && $HOME/dotfiles/arch/setup-plymouth --check | grep -q '^would'; then
+    printf "\nInstall the boot splash theme (custom background)? [y/N] "
+    read -r SETUP_PLYMOUTH
+    if [[ "$SETUP_PLYMOUTH" =~ ^[Yy] ]]; then
+      $HOME/dotfiles/arch/setup-plymouth || echo "boot splash setup failed; rerun setup-plymouth later"
     fi
   fi
 

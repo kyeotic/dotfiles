@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+
+# Install the `dotfiles` Plymouth theme: CachyOS's boot splash (spinner, disk-unlock prompt)
+# over arch/plymouth/background.png instead of the firmware logo. To change the background,
+# replace that PNG (Plymouth only reads PNG) and rerun.
+#
+# Builds /usr/share/plymouth/themes/dotfiles from the cachyos theme's images plus the files in
+# arch/plymouth/, sets it as the default theme and rebuilds the initramfs, which carries the
+# theme. Does nothing when the installed theme is already current. Re-runs itself with sudo.
+# `--check` only reports. CachyOS (Arch with cachyos-plymouth-theme) only.
+
+set -euo pipefail
+
+check=0
+[[ "${1:-}" == --check ]] && check=1
+
+base=/usr/share/plymouth/themes/cachyos
+dest=/usr/share/plymouth/themes/dotfiles
+src="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)/plymouth"
+
+if ! command -v pacman >/dev/null 2>&1 || grep -qi microsoft /proc/version 2>/dev/null \
+    || ! command -v plymouth-set-default-theme >/dev/null 2>&1 || [[ ! -d "$base" ]]; then
+  echo "setup-plymouth: needs Arch-based Linux with Plymouth and the CachyOS theme; skipping"
+  exit 0
+fi
+
+# Files the installed theme should hold: CachyOS's images, then ours (ours win)
+declare -A want=()
+for f in "$base"/*.png; do want[$(basename "$f")]="$f"; done
+for f in "$src"/*; do want[$(basename "$f")]="$f"; done
+
+stale=()
+for name in "${!want[@]}"; do
+  cmp -s "${want[$name]}" "$dest/$name" || stale+=("$name")
+done
+current_theme="$(plymouth-set-default-theme)"
+
+if ((${#stale[@]} == 0)) && [[ "$current_theme" == dotfiles ]]; then
+  echo "setup-plymouth: theme up to date"
+  exit 0
+fi
+
+if ((check)); then
+  ((${#stale[@]})) && echo "would update ${#stale[@]} file(s) in $dest"
+  [[ "$current_theme" == dotfiles ]] || echo "would set the Plymouth theme to dotfiles (now $current_theme)"
+  exit 0
+fi
+
+if ((EUID != 0)); then
+  exec sudo "$(readlink -f "${BASH_SOURCE[0]}")" "$@"
+fi
+
+install -d -m 0755 "$dest"
+for name in "${stale[@]}"; do
+  install -m 0644 "${want[$name]}" "$dest/$name"
+  echo "updated $dest/$name"
+done
+
+# -R rebuilds the initramfs (mkinitcpio -P), so the new theme is used on the next boot
+plymouth-set-default-theme -R dotfiles
+echo "setup-plymouth: theme installed; reboot to see it"
