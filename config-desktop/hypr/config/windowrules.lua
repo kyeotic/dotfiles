@@ -141,3 +141,10 @@ hl.layer_rule({
     no_anim   = true,
     animation = "none",
 })
+
+-- Superwhisper's edge glow (the hold-to-talk indicator): appear in place. Hyprland's
+-- layer open animation otherwise slides it in from the top-left; it pulses on its own.
+hl.layer_rule({
+    match   = { namespace = "^superwhisper-edge-glow$" },
+    no_anim = true,
+})

@@ -36,13 +36,14 @@ hl.monitor({
 -- transform: 1 = 90°, 3 = 270° (swap if the image is upside down).
 hl.monitor({ output = LG, mode = "preferred", position = "2560x0", scale = 1.5, transform = 1 })
 
--- Workspaces 1-3 on the main monitor, 4-5 on the portrait one. Games go to the "gaming"
--- workspace (CachyOS's window rules), kept on the main monitor.
-hl.workspace_rule({ workspace = "1", monitor = ASUS, default = true })
-hl.workspace_rule({ workspace = "2", monitor = ASUS })
-hl.workspace_rule({ workspace = "3", monitor = ASUS })
-hl.workspace_rule({ workspace = "4", monitor = LG, default = true })
-hl.workspace_rule({ workspace = "5", monitor = LG })
+-- Workspaces 1-3 on the main monitor, 4-5 on the portrait one, persistent so the bar always
+-- shows all five numbers. Games go to the "gaming" workspace (CachyOS's window rules), kept
+-- on the main monitor.
+hl.workspace_rule({ workspace = "1", monitor = ASUS, persistent = true, default = true })
+hl.workspace_rule({ workspace = "2", monitor = ASUS, persistent = true })
+hl.workspace_rule({ workspace = "3", monitor = ASUS, persistent = true })
+hl.workspace_rule({ workspace = "4", monitor = LG, persistent = true, default = true })
+hl.workspace_rule({ workspace = "5", monitor = LG, persistent = true })
 hl.workspace_rule({ workspace = "name:gaming", monitor = ASUS })
 
 -- Make the main monitor the XWayland primary. Without it XWayland has no primary and can
