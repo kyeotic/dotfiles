@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+
+# Install or update packages from Omarchy's package repo on a non-Omarchy Arch system:
+#
+#   omarchy-pkg <package>...
+#
+# Some desktop tools we keep (Superwhisper, Omasnap) are packaged there and not in the
+# distro's repos. Rather than adding that whole repo to pacman.conf (its packages could
+# then replace the distro's), this fetches just the named packages, checks each against
+# the SHA-256 in the repo's index, and installs them with pacman -U (sudo). Their
+# dependencies come from the distro's own repos. Idempotent: a package already at the
+# repo's version is skipped, so rerun it to update. x86_64 Arch-based Linux only.
+
+set -euo pipefail
+
+REPO="https://pkgs.omarchy.org/stable/x86_64"
+
+if (($# == 0)); then
+  echo "Usage: omarchy-pkg <package>..." >&2
+  exit 1
+fi
+
+if ! command -v pacman >/dev/null 2>&1 || [[ "$(uname -m)" != x86_64 ]]; then
+  echo "omarchy-pkg: x86_64 Arch-based Linux only" >&2
+  exit 1
+fi
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+curl -fsSL -o "$tmp/omarchy.db" "$REPO/omarchy.db"
+entries=$(tar -tf "$tmp/omarchy.db")
+
+to_install=()
+for pkg in "$@"; do
+  # The entry is <name>-<version>-<rel>/desc; match the exact name, not omasnap-git.
+  desc=$(grep -E "^${pkg//+/\\+}-[^-/]+-[^-/]+/desc$" <<<"$entries" | head -1) || true
+  if [[ -z $desc ]]; then
+    echo "omarchy-pkg: $pkg not found in $REPO" >&2
+    exit 1
+  fi
+  field() { tar -xOf "$tmp/omarchy.db" "$desc" | sed -n "/^%$1%\$/{n;p;q}"; }
+  version=$(field VERSION)
+  installed=$(pacman -Q "$pkg" 2>/dev/null | awk '{print $2}') || true
+  if [[ $installed == "$version" ]]; then
+    echo "$pkg $version is installed"
+    continue
+  fi
+  file=$(field FILENAME)
+  echo "Downloading $pkg $version${installed:+ (installed: $installed)}"
+  curl -fSL --progress-bar -o "$tmp/$file" "$REPO/$file"
+  echo "$(field SHA256SUM)  $tmp/$file" | sha256sum -c --quiet
+  to_install+=("$tmp/$file")
+done
+
+if ((${#to_install[@]})); then
+  sudo pacman -U --needed --noconfirm "${to_install[@]}"
+fi

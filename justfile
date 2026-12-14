@@ -31,12 +31,22 @@ stow:
 # Mount the ark partition (Steam library) at /ark; Linux only
 [linux]
 ark:
-    "{{ root }}/scripts/setup-ark"
+    "{{ root }}/linux/setup-ark"
+
+# Apply the system config (/etc files, firewall) and enable desktop services; Linux only
+[linux]
+linux:
+    "{{ root }}/linux/setup"
+
+# Install or update the desktop tools from Omarchy's repo (Omasnap screenshots); Linux only
+[linux]
+desktop:
+    "{{ root }}/arch/setup-desktop"
 
 # Install or update Superwhisper dictation (F9 hold, Super+Ctrl+X); Linux only
 [linux]
 dictation:
-    "{{ root }}/scripts/setup-dictation"
+    "{{ root }}/arch/setup-dictation"
 
 # Recover stowed files that were replaced by real copies (--list only prints them)
 drift *args:

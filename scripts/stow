@@ -7,7 +7,7 @@ mkdir -p ~/.config
 # fresh machine, stow links the whole dir into the repo, and credentials, sessions and
 # generated units land in the working tree.
 mkdir -p ~/.claude
-[[ "$(uname)" == "Linux" ]] && mkdir -p ~/.config/systemd/user
+[[ "$(uname)" == "Linux" ]] && mkdir -p ~/.config/systemd/user ~/.config/wireplumber/wireplumber.conf.d ~/.local/share/applications
 
 # Conflicts are moved here (same path relative to ~) rather than deleted.
 backup_dir="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/backup/$(date +%Y%m%d-%H%M%S)"

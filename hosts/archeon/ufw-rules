@@ -1,0 +1,4 @@
+# Steam Remote Play / Steam Link, LAN only. One rule per line, tab-separated:
+# proto<TAB>ports<TAB>source<TAB>comment. Applied by system/apply with `ufw allow`.
+udp	27031:27036	192.168.0.0/24	Steam Remote Play / Steam Link (LAN)
+tcp	27036:27037	192.168.0.0/24	Steam Remote Play / Steam Link (LAN)

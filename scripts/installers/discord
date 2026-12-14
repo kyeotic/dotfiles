@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+
+. "$(dirname "${BASH_SOURCE[0]}")/_guard"
+
+# Discord on Arch Linux (macOS gets the discord cask). The native package from Arch's extra
+# repo runs unsandboxed, so mic, camera and the keyring work with no Flatpak overrides.
+# Fedora only has it in RPM Fusion nonfree, so other distros are skipped, as is WSL.
+[[ "$(uname)" == "Linux" ]] || exit 0
+
+if grep -qi microsoft /proc/version 2>/dev/null; then
+    echo "WSL detected: skipping Discord"
+elif command -v pacman >/dev/null 2>&1; then
+    pacman -Q discord >/dev/null 2>&1 || sudo pacman -S --needed --noconfirm discord
+else
+    echo "discord: only installed on Arch-based Linux; install it by hand"
+fi

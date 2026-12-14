@@ -102,18 +102,30 @@ function install-xinput {
   sudo bash ~/dotfiles/bazzite/controller/install.sh
 }
 
+function linux-setup {
+  ~/dotfiles/linux/setup "$@"
+}
+
 function setup-nas-mounts {
-  ~/dotfiles/scripts/setup-nas-mounts "$@"
+  ~/dotfiles/linux/setup-nas-mounts "$@"
 }
 
 function setup-ark {
-  ~/dotfiles/scripts/setup-ark "$@"
+  ~/dotfiles/linux/setup-ark "$@"
+}
+
+function setup-desktop {
+  ~/dotfiles/arch/setup-desktop "$@"
+}
+
+function omarchy-pkg {
+  ~/dotfiles/arch/omarchy-pkg "$@"
 }
 
 function setup-dictation {
-  ~/dotfiles/scripts/setup-dictation "$@"
+  ~/dotfiles/arch/setup-dictation "$@"
 }
 
 function setup-espanso {
-  ~/dotfiles/scripts/setup-espanso "$@"
+  ~/dotfiles/arch/setup-espanso "$@"
 }

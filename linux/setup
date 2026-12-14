@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+
+# Set up this Linux machine's system config and desktop services. Idempotent.
+#
+#   1. linux/apply: /etc files (udev rules, systemd drop-ins, modules) and firewall
+#      rules from linux/ and hosts/<hostname>/ (sudo)
+#   2. On the personal desktop: enable and start the user services config-desktop/
+#      ships (steam-ptt), once scripts/stow has linked them
+#
+# Linux (not WSL) only.
+
+set -euo pipefail
+
+if [[ "$(uname)" != Linux ]] || grep -qi microsoft /proc/version 2>/dev/null; then
+  echo "linux/setup: Linux (not WSL) only; skipping"
+  exit 0
+fi
+
+dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+echo "== System config"
+"$dir/apply"
+
+# User services from config-desktop/systemd/user, enabled only where they're linked.
+services=(steam-ptt.service)
+for service in "${services[@]}"; do
+  [[ -e $HOME/.config/systemd/user/$service ]] || continue
+  echo "== $service"
+  systemctl --user daemon-reload
+  if systemctl --user is-enabled --quiet "$service" && systemctl --user is-active --quiet "$service"; then
+    echo "enabled and running"
+  else
+    systemctl --user enable --now "$service"
+    systemctl --user is-active "$service"
+  fi
+done

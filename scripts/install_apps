@@ -38,9 +38,4 @@ if [[ "$(uname)" == "Linux" ]]; then
         systemctl --user daemon-reload
         systemctl --user enable --now dotfiles-drift-watch.service
     fi
-
-    # Discord flatpak: grant access to the secret service so login tokens survive reboots
-    if flatpak list --app 2>/dev/null | grep -q com.discordapp.Discord; then
-        flatpak override --user --talk-name=org.freedesktop.secrets com.discordapp.Discord
-    fi
 fi

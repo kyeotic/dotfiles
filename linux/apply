@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+
+# Bring this Linux machine's system config in line with the repo. Idempotent.
+#
+#   linux/apply           make the changes (re-runs itself with sudo when not root)
+#   linux/apply --check   only report what would change; changes nothing, needs no root
+#
+# What it manages, on any distro (not WSL):
+#   /etc      every file under linux/etc/ and hosts/<hostname>/etc/ is copied to the same
+#             path under /etc (root:root 0644), then udev, systemd or kernel modules are
+#             reloaded if any of their files changed. Copied, not linked: udev and systemd
+#             can read them before /home is mounted.
+#   firewall  the ufw rules in hosts/<hostname>/ufw-rules, when ufw is installed
+#
+# Not removed: a file deleted from the repo stays in /etc until removed by hand.
+
+set -euo pipefail
+
+check=0
+case ${1:-} in
+  --check) check=1 ;;
+  "") ;;
+  *) echo "Usage: linux/apply [--check]" >&2; exit 1 ;;
+esac
+
+if [[ "$(uname)" != Linux ]] || grep -qi microsoft /proc/version 2>/dev/null; then
+  echo "linux/apply: Linux (not WSL) only; skipping"
+  exit 0
+fi
+
+if ((!check && EUID != 0)); then
+  exec sudo "$(readlink -f "${BASH_SOURCE[0]}")" "$@"
+fi
+
+root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+host_dir="$root/hosts/$(uname -n)"
+pending=0
+
+ok() { echo "ok        $*"; }
+changing() {
+  if ((check)); then echo "would     $*"; else echo "changing  $*"; fi
+  pending=$((pending + 1))
+}
+
+# --- /etc ---------------------------------------------------------------------------
+
+udev_changed=0 systemd_changed=0 modules_changed=()
+etc_sources=("$root/linux/etc")
+[[ -d $host_dir/etc ]] && etc_sources+=("$host_dir/etc")
+
+for src_root in "${etc_sources[@]}"; do
+  while IFS= read -r -d '' src; do
+    rel=${src#"$src_root/"}
+    if cmp -s "$src" "/etc/$rel"; then
+      ok "/etc/$rel"
+      continue
+    fi
+    changing "/etc/$rel"
+    ((check)) && continue
+    install -D -m 644 -o root -g root "$src" "/etc/$rel"
+    case $rel in
+      udev/*) udev_changed=1 ;;
+      systemd/*) systemd_changed=1 ;;
+      modules-load.d/*) mapfile -t -O "${#modules_changed[@]}" modules_changed < <(grep -v -E '^\s*(#|$)' "$src") ;;
+    esac
+  done < <(find "$src_root" -type f -print0 | sort -z)
+done
+
+((systemd_changed)) && systemctl daemon-reload
+for module in "${modules_changed[@]}"; do
+  modprobe "$module"
+done
+if ((udev_changed)) || ((${#modules_changed[@]})); then
+  udevadm control --reload-rules
+  udevadm trigger
+fi
+
+# --- Firewall -----------------------------------------------------------------------
+# One rule per line, tab-separated: proto, ports, source, comment.
+
+rules="$host_dir/ufw-rules"
+if [[ -f $rules ]]; then
+  if ! command -v ufw >/dev/null; then
+    echo "skip      firewall: ufw not installed"
+  elif ((check)) && [[ ! -r /etc/ufw/user.rules ]]; then
+    echo "unknown   firewall: reading the ufw rules needs root"
+  else
+    while IFS=$'\t' read -r proto ports from comment; do
+      [[ -z $proto || $proto == \#* ]] && continue
+      if grep -q "^### tuple ### allow $proto $ports 0.0.0.0/0 any $from in" /etc/ufw/user.rules 2>/dev/null; then
+        ok "ufw allow $proto $ports from $from"
+      else
+        changing "ufw allow $proto $ports from $from"
+        ((check)) || ufw allow from "$from" to any port "$ports" proto "$proto" comment "$comment"
+      fi
+    done <"$rules"
+  fi
+fi
+
+if ((check)); then
+  echo "$pending change(s) pending"
+else
+  echo "$pending change(s) made"
+fi

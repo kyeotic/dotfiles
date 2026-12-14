@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+
+# Install or update the desktop tools carried over from Omarchy that come from Omarchy's
+# package repo (see arch/omarchy-pkg), for the CachyOS Hyprland desktop in
+# config-desktop/. Idempotent; rerun to update. x86_64 Arch-based Linux desktops only.
+#
+#   omasnap  screenshots with an annotation overlay (Print, Super+Ctrl+Alt+C)
+#
+# Dictation (Superwhisper) has its own setup steps: arch/setup-dictation.
+
+set -euo pipefail
+
+PACKAGES=(omasnap)
+
+if ! command -v pacman >/dev/null 2>&1 || grep -qi microsoft /proc/version 2>/dev/null \
+    || [[ "$(uname -m)" != x86_64 ]]; then
+  echo "setup-desktop: x86_64 Arch-based Linux desktop only; skipping"
+  exit 0
+fi
+
+"$(dirname "${BASH_SOURCE[0]}")/omarchy-pkg" "${PACKAGES[@]}"

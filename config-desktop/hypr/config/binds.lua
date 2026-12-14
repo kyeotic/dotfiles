@@ -104,10 +104,16 @@ hl.bind(mainMod .. " + SHIFT + comma",      hl.dsp.exec_cmd(noctCall .. "notific
 hl.bind(mainMod .. " + CTRL + ALT + comma", hl.dsp.exec_cmd(noctCall .. "notification-dnd-toggle"))
 hl.bind(mainMod .. " + CTRL + comma",       hl.dsp.exec_cmd(noctCall .. "panel-toggle control-center notifications"))
 
--- Screenshots and color picker
-hl.bind("Print",                      hl.dsp.exec_cmd(noctCall .. "screenshot-region"))
-hl.bind(mainMod .. " + CTRL + ALT + C", hl.dsp.exec_cmd(noctCall .. "screenshot-region"))
-hl.bind(mainMod .. " + Print",        hl.dsp.exec_cmd(noctCall .. "screenshot-fullscreen"))
+-- Screenshots: Omasnap (arch/setup-desktop), Omarchy's capture and annotation overlay;
+-- Noctalia's region screenshot until it's installed. In the overlay, `?` shows the
+-- shortcuts card (it stays on once opened), `S` switches to scrolling capture, `E`
+-- annotates after capture. Each press toggles: the second dismisses the overlay.
+local screenshot = 'if command -v omasnap >/dev/null; then omasnap; else ' .. noctCall .. 'screenshot-region; fi'
+hl.bind("Print",                        hl.dsp.exec_cmd(screenshot))
+hl.bind(mainMod .. " + CTRL + ALT + C", hl.dsp.exec_cmd(screenshot))
+hl.bind(mainMod .. " + Print",          hl.dsp.exec_cmd(noctCall .. "screenshot-fullscreen"))
+
+-- Color picker
 hl.bind(mainMod .. " + SHIFT + P",    hl.dsp.exec_cmd("hyprpicker -a -n"))
 
 -------------------
@@ -242,7 +248,7 @@ hl.bind("mouse:276", hl.dsp.global(discord_ptt))
 ---- DICTATION ----
 -------------------
 
--- Superwhisper (scripts/setup-dictation), called directly. It also insists on a toggle
+-- Superwhisper (arch/setup-dictation), called directly. It also insists on a toggle
 -- of its own, which setup-dictation moves to Ctrl+Alt+Space. Not Alt+Space: Left Alt is
 -- push-to-talk above and passes through, so Space while talking would toggle dictation.
 bind_hold("F9", "superwhisper start", "superwhisper stop")

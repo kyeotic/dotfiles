@@ -3,6 +3,7 @@
 hl.config({
     input = {
         kb_layout = "us",
+        kb_options = "ctrl:nocaps", -- Caps Lock is another Ctrl
         -- Focus follows the mouse: hovering a window focuses it, no click needed.
         follow_mouse = 1,
         -- Lower mouse sensitivity (range -1.0 to 1.0, default 0), no acceleration.

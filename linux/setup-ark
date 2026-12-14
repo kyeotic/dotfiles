@@ -20,14 +20,28 @@ if ! ark_dev=$(blkid -L ark); then
   exit 1
 fi
 
-if grep -Eq '^[^#]*[[:space:]]/ark[[:space:]]' /etc/fstab; then
+# lsblk, not blkid: blkid prints nothing for the UUID when not run as root.
+uuid=$(lsblk -no UUID "$ark_dev")
+if [[ -z "$uuid" ]]; then
+  echo "setup-ark: could not read the UUID of $ark_dev"
+  exit 1
+fi
+line="UUID=$uuid  /ark  ext4  defaults,noatime,nofail,x-systemd.device-timeout=10s  0  2  $MARKER"
+
+if grep -qxF "$line" /etc/fstab; then
   echo "/ark is already in /etc/fstab"
+elif grep -qF "$MARKER" /etc/fstab; then
+  # Our line with a stale or empty UUID (older versions wrote UUID= empty).
+  echo "Fixing the /ark line in /etc/fstab (UUID $uuid)"
+  sudo cp -a /etc/fstab /etc/fstab.bak
+  sudo sed -i "\|$MARKER|c\\$line" /etc/fstab
+  sudo systemctl daemon-reload
+elif grep -Eq '^[^#]*[[:space:]]/ark[[:space:]]' /etc/fstab; then
+  echo "/ark is already in /etc/fstab (not added by setup-ark; left alone)"
 else
-  uuid=$(blkid -s UUID -o value "$ark_dev")
   echo "Adding /ark ($ark_dev, UUID $uuid) to /etc/fstab"
   sudo cp -a /etc/fstab /etc/fstab.bak
-  printf '\nUUID=%s  /ark  ext4  defaults,noatime,nofail,x-systemd.device-timeout=10s  0  2  %s\n' \
-    "$uuid" "$MARKER" | sudo tee -a /etc/fstab >/dev/null
+  printf '\n%s\n' "$line" | sudo tee -a /etc/fstab >/dev/null
   sudo systemctl daemon-reload
 fi
 

@@ -133,3 +133,11 @@ hl.window_rule({
     match = { class = "(Alacritty|kitty|com.mitchellh.ghostty|foot|org\\.codeberg\\.dnkl\\.foot|wezterm)" },
     tag   = "+terminal",
 })
+
+-- Omasnap's capture overlay: no open/close animation (from its README). Not
+-- no_screen_share: that blacks out the live region of a scrolling capture.
+hl.layer_rule({
+    match     = { namespace = "^omasnap$" },
+    no_anim   = true,
+    animation = "none",
+})

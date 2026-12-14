@@ -19,7 +19,8 @@ brave-browser:
 clipy:
   method: cask
 discord:
-  method: cask
+  # macOS: the cask. Linux: scripts/installers/discord installs Arch's native package
+  method: [cask, script]
   target: personal
 docker-desktop:
   method: cask

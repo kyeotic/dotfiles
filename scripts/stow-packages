@@ -6,7 +6,8 @@
 # The single list that scripts/stow, scripts/stow-drift, scripts/stow-drift-watch and
 # scripts/stow-drift-agent read, so they always agree on what is stowed where.
 #
-# The desktop config (config-desktop/: Hyprland) and the per-host files under hosts/ are
+# The desktop config (config-desktop/: Hyprland, steam-ptt; home-desktop/: app launcher
+# overrides under ~/.local/share) and the per-host files under hosts/ are
 # linked only on personal Linux machines, never on WSL or work machines.
 
 set -euo pipefail
@@ -24,6 +25,7 @@ if [[ "$(uname)" == "Linux" ]]; then
   if ! grep -qi microsoft /proc/version 2>/dev/null \
       && [[ "$("$dotfiles/scripts/profile")" == personal ]]; then
     printf '%s\t%s\t%s\n' "$dotfiles" config-desktop "$HOME/.config"
+    printf '%s\t%s\t%s\n' "$dotfiles" home-desktop "$HOME"
 
     # Files for this machine only (e.g. hypr/host.lua), by hostname.
     host_dir="$dotfiles/hosts/$(uname -n)"

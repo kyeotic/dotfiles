@@ -8,9 +8,7 @@
 # setup or to update Superwhisper.
 #
 #   1. Install or update superwhisper-bin. It isn't in the AUR: it's packaged in
-#      Omarchy's repo. Rather than adding that whole repo to pacman.conf (its packages
-#      could then replace the distro's), this fetches just this package, checks it
-#      against the SHA-256 in the repo's index, and installs it with pacman -U (sudo).
+#      Omarchy's repo, installed from there by arch/omarchy-pkg (sudo).
 #   2. Run the package's per-user setup (user service, launcher, URL handler).
 #   3. Move Superwhisper's own shortcut off the keys Hyprland uses.
 #   4. Download the Offline models (~2.2 GB, one at a time) and select Offline, so no
@@ -18,8 +16,6 @@
 
 set -euo pipefail
 
-REPO="https://pkgs.omarchy.org/stable/x86_64"
-PKG=superwhisper-bin
 OFFLINE_MODELS=(cohere-transcription cleanup vocabulary voice-detection)
 DOWNLOAD_TIMEOUT=1800 # seconds per model
 
@@ -37,26 +33,7 @@ trap 'rm -rf "$tmp"' EXIT
 # --- 1. Package --------------------------------------------------------------------
 
 step "Superwhisper package"
-curl -fsSL -o "$tmp/omarchy.db" "$REPO/omarchy.db"
-desc=$(tar -tf "$tmp/omarchy.db" | grep -E "^$PKG-[^/]+/desc$" | head -1)
-if [[ -z $desc ]]; then
-  echo "setup-dictation: $PKG not found in $REPO" >&2
-  exit 1
-fi
-field() { tar -xOf "$tmp/omarchy.db" "$desc" | sed -n "/^%$1%\$/{n;p;q}"; }
-version=$(field VERSION)
-file=$(field FILENAME)
-sha=$(field SHA256SUM)
-
-installed=$(pacman -Q "$PKG" 2>/dev/null | awk '{print $2}') || true
-if [[ $installed == "$version" ]]; then
-  echo "$PKG $version is installed"
-else
-  echo "Installing $PKG $version${installed:+ (was $installed)}"
-  curl -fSL --progress-bar -o "$tmp/$file" "$REPO/$file"
-  echo "$sha  $tmp/$file" | sha256sum -c --quiet
-  sudo pacman -U --needed --noconfirm "$tmp/$file"
-fi
+"$(dirname "${BASH_SOURCE[0]}")/omarchy-pkg" superwhisper-bin
 
 # --- 2. Per-user setup -------------------------------------------------------------
 
