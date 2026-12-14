@@ -35,8 +35,8 @@ ghostty:
 mangohud:
   method: system
   target: personal          # skipped on work machines
-deno:
-  method: script            # scripts/installers/deno
+kitty:
+  method: script            # scripts/installers/kitty
 ```
 
 | `method` | Installs with | Where |
@@ -84,7 +84,7 @@ Once the first install has run, the `justfile` has shortcuts for the scripts. Ru
 ```bash
 just install            # run the full bootstrap again (idempotent)
 just packages           # what this machine gets
-just packages-install   # install anything missing
+just packages install   # install anything missing
 just stow               # re-link dotfiles
 just drift --list       # stowed files that were replaced by real copies
 ```

@@ -273,7 +273,7 @@ install_script() {
     SCRIPTS_DONE="" SCRIPTS_FAILED=""
     [ -n "$SCRIPT_NAMES" ] || return 0
     # Installers put tools here; needed for their already-installed checks
-    export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$HOME/.deno/bin:$PATH"
+    export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
     for name in $SCRIPT_NAMES; do
         run_installer "$name" || true
     done

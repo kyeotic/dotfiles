@@ -25,9 +25,9 @@ readonly debounce=2
 readonly DRIFT_GLYPH=$'\U000f0338'
 
 # Every stowed path in ~, and the real directories that hold them, for every package
-# in scripts/stow-packages (dotfiles, and the linux-desktop repo where it's cloned). A
-# directory that resolves into a repo is a folded stow link: a file replaced in there
-# changes the repo itself, which git shows, so there is nothing to watch.
+# in scripts/stow-packages. A directory that resolves into a repo is a folded stow link:
+# a file replaced in there changes the repo itself, which git shows, so there is nothing
+# to watch.
 declare -A targets=() dirs=() repos=()
 while IFS=$'\t' read -r -u 3 repo pkg tgt; do
   [[ -d $repo/$pkg ]] || continue

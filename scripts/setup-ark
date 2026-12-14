@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+
+# Mount the ext4 partition labelled "ark" (the Steam library, kept across OS reinstalls)
+# at /ark. Adds an fstab line by UUID with nofail, so a missing disk never blocks boot,
+# then mounts it and gives it to the current user. Idempotent. Linux only.
+#
+# Steam then needs the library added once: Settings -> Storage -> add /ark/SteamLibrary.
+
+set -eu
+
+MARKER="# dotfiles: setup-ark"
+
+if [[ "$(uname)" != "Linux" ]] || grep -qi microsoft /proc/version 2>/dev/null; then
+  echo "setup-ark: Linux only (skipping on macOS/WSL)"
+  exit 0
+fi
+
+if ! ark_dev=$(blkid -L ark); then
+  echo "setup-ark: no partition labelled ark"
+  exit 1
+fi
+
+if grep -Eq '^[^#]*[[:space:]]/ark[[:space:]]' /etc/fstab; then
+  echo "/ark is already in /etc/fstab"
+else
+  uuid=$(blkid -s UUID -o value "$ark_dev")
+  echo "Adding /ark ($ark_dev, UUID $uuid) to /etc/fstab"
+  sudo cp -a /etc/fstab /etc/fstab.bak
+  printf '\nUUID=%s  /ark  ext4  defaults,noatime,nofail,x-systemd.device-timeout=10s  0  2  %s\n' \
+    "$uuid" "$MARKER" | sudo tee -a /etc/fstab >/dev/null
+  sudo systemctl daemon-reload
+fi
+
+if mountpoint -q /ark; then
+  echo "/ark is mounted"
+else
+  sudo mkdir -p /ark
+  sudo mount /ark
+  echo "Mounted /ark"
+fi
+
+# The filesystem root, not its contents: the library inside keeps its own ownership.
+if [[ "$(stat -c %U /ark)" != "$USER" ]]; then
+  sudo chown "$(id -u):$(id -g)" /ark
+fi
+
+df -h /ark

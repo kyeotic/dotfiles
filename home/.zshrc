@@ -10,16 +10,11 @@ elif [[ -f "/home/linuxbrew/.linuxbrew/bin/brew" ]]; then
   path=(${path:#$HOMEBREW_PREFIX/(s|)bin} $HOMEBREW_PREFIX/bin $HOMEBREW_PREFIX/sbin)
 fi
 
-# Add deno completions to search path
-if [[ ":$FPATH:" != *":$HOME/.zsh/completions:"* ]]; then export FPATH="$HOME/.zsh/completions:$FPATH"; fi
-
 # Starship
 [[ ! -f ~/.starship-rc ]] || source ~/.starship-rc
 
 # Shared Dotfiles
 if [[ -a ~/.zsh_functions ]]; then source ~/.zsh_functions; fi
-# Linux desktop repo's shell files, only where it's cloned (see scripts/stow-packages)
-for f in "${LINUX_DESKTOP_ROOT:-$HOME/dev/linux-desktop}"/zsh/*.zsh(N); do source "$f"; done; unset f
 # Interactive only, so agent shells (`zsh -c -l`) get real commands instead of aliases
 if [[ -o interactive && -a ~/.zsh_aliases ]]; then source ~/.zsh_aliases; fi
 if [[ -o interactive && -a ~/.zsh_git ]]; then source ~/.zsh_git; fi
@@ -50,15 +45,12 @@ fi
 
 # Tools
 export EDITOR='code'
-# export DENO_INSTALL=$HOME/.deno
-# export PATH="$PATH:$DENO_INSTALL/bin"
 # export PATH="$PATH:$HOME/.cargo/bin"
 export AWS_PAGER=""
 
 
 export PATH="$PATH:/Applications/Visual Studio Code.app/Contents/Resources/app/bin"
 
-[ -f "$HOME/.deno/env" ] && . "$HOME/.deno/env" #deno
 [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env" #rust
 
 # Nvm

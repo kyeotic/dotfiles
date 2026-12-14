@@ -184,9 +184,6 @@ symbol = " "
 [dart]
 symbol = " "
 
-[deno]
-symbol = " "
-
 # [directory]
 # read_only = " 󰌾"
 

@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+
+. "$(dirname "${BASH_SOURCE[0]}")/_guard"
+
+# Microsoft's VS Code on Linux (macOS gets the visual-studio-code cask). Skipped on WSL,
+# where VS Code for Windows connects through the Remote - WSL extension.
+# Arch's own `code` package is Code-OSS, which lacks the Microsoft marketplace and
+# Settings Sync, so Arch gets visual-studio-code-bin from the AUR instead.
+if grep -qi microsoft /proc/version 2>/dev/null; then
+    echo "WSL detected: skipping VS Code (use VS Code for Windows with Remote - WSL)"
+elif command -v pacman >/dev/null 2>&1; then
+    if ! pacman -Q visual-studio-code-bin >/dev/null 2>&1; then
+        aur_helper="$(command -v paru || command -v yay || true)"
+        if [ -z "$aur_helper" ]; then
+            echo "vscode: install paru or yay first (visual-studio-code-bin is in the AUR)" >&2
+            exit 1
+        fi
+        "$aur_helper" -S --needed --noconfirm visual-studio-code-bin
+    fi
+elif ! command -v code >/dev/null 2>&1 && { command -v dnf >/dev/null 2>&1 || command -v rpm-ostree >/dev/null 2>&1; }; then
+    repo=/etc/yum.repos.d/vscode.repo
+    if [ ! -f "$repo" ]; then
+        sudo rpm --import https://packages.microsoft.com/keys/microsoft.asc
+        printf '%s\n' "[code]" "name=Visual Studio Code" \
+            "baseurl=https://packages.microsoft.com/yumrepos/vscode" \
+            "enabled=1" "autorefresh=1" "type=rpm-md" "gpgcheck=1" \
+            "gpgkey=https://packages.microsoft.com/keys/microsoft.asc" | sudo tee "$repo" >/dev/null
+    fi
+    if command -v rpm-ostree >/dev/null 2>&1; then
+        echo "Installing VS Code via rpm-ostree (reboot required to complete)..."
+        rpm-ostree install --idempotent code
+    else
+        sudo dnf install -y code
+    fi
+elif ! command -v code >/dev/null 2>&1; then
+    echo "vscode: no supported package manager (pacman, dnf, rpm-ostree); install VS Code by hand"
+fi

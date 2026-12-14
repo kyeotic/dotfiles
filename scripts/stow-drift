@@ -10,9 +10,8 @@
 #
 # Not run by scripts/stow: on a fresh machine the real files are the distro's
 # defaults, and copying those into the repo is what --adopt got wrong. Omarchy
-# runs it after every update (the linux-desktop repo's
-# config/omarchy/hooks/post-update.d/stow-drift). Covers every package in
-# scripts/stow-packages, so files from the linux-desktop repo are copied back there.
+# can run it after every update from a post-update hook. Covers every package in
+# scripts/stow-packages.
 #
 #   stow-drift          copy changed files into the repo, then re-link (scripts/stow)
 #   stow-drift --list   only print each drifted file, one per line, and change nothing:

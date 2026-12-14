@@ -16,13 +16,9 @@ install:
 init:
     "{{ root }}/scripts/init"
 
-# Run scripts/packages, by default listing what this machine gets
+# List what this machine gets; `packages install [brew cask system script]` installs it
 packages *args='list':
     "{{ root }}/scripts/packages" {{ args }}
-
-# Install missing packages; methods: brew cask system script (default all)
-packages-install *methods:
-    "{{ root }}/scripts/packages" install {{ methods }}
 
 # Install missing Homebrew formulae and casks
 brew-up:
@@ -31,6 +27,16 @@ brew-up:
 # Re-link home/ and .config/ into ~
 stow:
     "{{ root }}/scripts/stow"
+
+# Mount the ark partition (Steam library) at /ark; Linux only
+[linux]
+ark:
+    "{{ root }}/scripts/setup-ark"
+
+# Install or update Superwhisper dictation (F9 hold, Super+Ctrl+X); Linux only
+[linux]
+dictation:
+    "{{ root }}/scripts/setup-dictation"
 
 # Recover stowed files that were replaced by real copies (--list only prints them)
 drift *args:

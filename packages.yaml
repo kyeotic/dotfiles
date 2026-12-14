@@ -53,6 +53,10 @@ spotify:
   target: personal
 visual-studio-code:
   method: cask
+vscode:
+  # Microsoft's VS Code on Linux; macOS gets the visual-studio-code cask
+  method: script
+  os: linux
 
 # --- CLI tools ---
 ansible:
@@ -69,8 +73,6 @@ claude:
 cloudflared:
   target: personal
 copier:
-deno:
-  method: script
 direnv:
 dive:
 docker:

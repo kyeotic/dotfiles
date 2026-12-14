@@ -3,6 +3,12 @@
 # Link Config and home
 mkdir -p ~/.config
 
+# Dirs that apps write their own files into must exist as real dirs first. Otherwise, on a
+# fresh machine, stow links the whole dir into the repo, and credentials, sessions and
+# generated units land in the working tree.
+mkdir -p ~/.claude
+[[ "$(uname)" == "Linux" ]] && mkdir -p ~/.config/systemd/user
+
 # Conflicts are moved here (same path relative to ~) rather than deleted.
 backup_dir="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/backup/$(date +%Y%m%d-%H%M%S)"
 
@@ -26,8 +32,7 @@ stow_pkg() {
   stow -d "$src" -t "$tgt" -S "$pkg"
 }
 
-# Every package this machine links, from dotfiles and (where it's cloned) the
-# linux-desktop repo; see scripts/stow-packages.
+# Every package this machine links; see scripts/stow-packages.
 while IFS=$'\t' read -r -u 3 dir pkg tgt; do
   stow_pkg "$dir" "$tgt" "$pkg"
 done 3< <("$HOME/dotfiles/scripts/stow-packages")

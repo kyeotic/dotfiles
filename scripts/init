@@ -27,19 +27,23 @@ if [[ -t 0 ]]; then
     fi
   fi
 
-  # Linux desktop repo (Hyprland, Omarchy shell config, gaming). Opt-in: not wanted on
-  # work machines. Once cloned, scripts/stow and install_apps pick it up on their own.
-  LINUX_DESKTOP="${LINUX_DESKTOP_ROOT:-$HOME/dev/linux-desktop}"
-  if [[ "$(uname)" == "Linux" && ! -d "$LINUX_DESKTOP" ]] && ! grep -qi microsoft /proc/version 2>/dev/null; then
-    printf "\nSet up the Linux desktop (clones kyeotic/linux-desktop to %s)? [y/N] " "$LINUX_DESKTOP"
-    read -r SETUP_DESKTOP
-    if [[ "$SETUP_DESKTOP" =~ ^[Yy] ]]; then
-      if $HOME/dotfiles/scripts/setup-ssh && git clone git@github.com:kyeotic/linux-desktop.git "$LINUX_DESKTOP"; then
-        $HOME/dotfiles/scripts/stow
-        "$LINUX_DESKTOP/install" || echo "linux-desktop install failed; rerun $LINUX_DESKTOP/install later"
-      else
-        echo "Could not clone linux-desktop; clone it to $LINUX_DESKTOP and rerun scripts/init"
-      fi
+  # Steam library partition. Only offered where a partition labelled ark exists
+  if [[ "$(uname)" == "Linux" ]] && ! grep -qi microsoft /proc/version 2>/dev/null \
+      && ! mountpoint -q /ark && blkid -L ark >/dev/null 2>&1; then
+    printf "\nMount the ark partition (Steam library) at /ark? [y/N] "
+    read -r MOUNT_ARK
+    if [[ "$MOUNT_ARK" =~ ^[Yy] ]]; then
+      $HOME/dotfiles/scripts/setup-ark || echo "ark mount setup failed; rerun setup-ark later"
+    fi
+  fi
+
+  # Dictation (Superwhisper); needs sudo. Arch-based desktops only
+  if [[ "$(uname)" == "Linux" ]] && command -v pacman >/dev/null 2>&1 \
+      && ! grep -qi microsoft /proc/version 2>/dev/null && ! command -v superwhisper >/dev/null 2>&1; then
+    printf "\nSet up Superwhisper dictation? [y/N] "
+    read -r SETUP_DICTATION
+    if [[ "$SETUP_DICTATION" =~ ^[Yy] ]]; then
+      $HOME/dotfiles/scripts/setup-dictation || echo "dictation setup failed; rerun setup-dictation later"
     fi
   fi
 
