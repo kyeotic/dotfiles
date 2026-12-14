@@ -17,7 +17,7 @@ if [ "$(uname)" = "Darwin" ]; then
   fi
   /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u
 else
-  echo "nix/switch is only supported on macOS. Linux packages are managed by Homebrew."
-  echo "Run: brew bundle --file=~/dotfiles/Brewfile.linux"
+  echo "nix/switch is only supported on macOS (it applies system defaults)."
+  echo "Packages are in packages.yaml; run: ~/dotfiles/scripts/packages install"
   exit 1
 fi

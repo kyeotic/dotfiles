@@ -50,8 +50,11 @@ elif [ "$SHELL" != "$ZSH_PATH" ]; then
     fi
 fi
 
+DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
 if [ "$(uname)" = "Darwin" ]; then
-    # macOS: Source nix and run nix-darwin
+    # macOS: nix-darwin applies the system defaults in nix/darwin.nix (packages come
+    # from Homebrew, below)
     if [ -f "/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh" ]; then
         . "/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh"
     fi
@@ -64,16 +67,17 @@ if [ "$(uname)" = "Darwin" ]; then
     else
         sudo -H nix run nix-darwin -- switch --flake ~/dotfiles/nix#"$FLAKE_NAME"
     fi
-else
-    # Linux: install CLI packages via Homebrew
-    if ! command -v brew >/dev/null 2>&1; then
-        echo "Installing Homebrew..."
-        /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-        eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv bash)"
-    fi
-    DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-    echo "Installing Linux packages via Brewfile.linux..."
-    brew bundle --file="$DOTFILES_DIR/Brewfile.linux" --no-upgrade
+fi
+
+# CLI packages from packages.yaml via Homebrew (installs Homebrew itself if needed).
+# The rest of the manifest is installed by install_apps, after the dotfiles are linked.
+"$DOTFILES_DIR/scripts/packages" install brew
+
+# scripts/stow needs brew's stow, and brew isn't on PATH yet on a fresh machine
+if ! command -v brew >/dev/null 2>&1; then
+    for brew_bin in /opt/homebrew/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+        if [ -x "$brew_bin" ]; then eval "$("$brew_bin" shellenv bash)"; fi
+    done
 fi
 
 # Link dotfiles

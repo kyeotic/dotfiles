@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+
+. "$(dirname "${BASH_SOURCE[0]}")/_guard"
+
+# Nerd Fonts for Linux, where Homebrew has no casks. macOS gets the same families from
+# the font-*-nerd-font casks in packages.yaml.
+FONTS_DIR="$HOME/.local/share/fonts"
+for font in Hack Meslo FiraCode JetBrainsMono; do
+    # Omarchy ships JetBrainsMono; skip any family that is already present
+    if ! fc-list 2>/dev/null | grep -i "$font" | grep -qi "Nerd Font"; then
+        echo "Installing ${font} Nerd Font..."
+        mkdir -p "$FONTS_DIR"
+        tmp=$(mktemp -d)
+        curl -fsSL "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/${font}.zip" \
+            -o "$tmp/${font}.zip"
+        unzip -q "$tmp/${font}.zip" -d "$tmp/${font}"
+        find "$tmp/${font}" -name "*.ttf" -o -name "*.otf" | xargs -I{} cp {} "$FONTS_DIR/"
+        rm -rf "$tmp"
+        fc-cache -f >/dev/null 2>&1
+    fi
+done

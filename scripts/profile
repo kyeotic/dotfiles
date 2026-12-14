@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+
+# Prints this machine's profile: "work" or "personal". packages.yaml entries with
+# `target: personal` are skipped on work machines (and `target: work` on personal ones).
+#
+# Resolution order:
+#   1. $DOTFILES_PROFILE
+#   2. an `export DOTFILES_PROFILE=...` line in ~/.localrc (read directly, so it also
+#      works from scripts that weren't started by zsh)
+#   3. the username: work accounts are listed below
+#   4. personal
+
+profile="${DOTFILES_PROFILE:-}"
+
+if [ -z "$profile" ] && [ -f "$HOME/.localrc" ]; then
+    profile="$(sed -n "s/^export DOTFILES_PROFILE=[\"']\{0,1\}\([a-z]*\).*/\1/p" "$HOME/.localrc" | tail -1)"
+fi
+
+if [ -z "$profile" ]; then
+    case "$(whoami)" in
+        tkye | tim.kye) profile=work ;;
+        *) profile=personal ;;
+    esac
+fi
+
+case "$profile" in
+    work | personal) echo "$profile" ;;
+    *)
+        echo "profile: DOTFILES_PROFILE must be 'work' or 'personal', got '$profile'" >&2
+        exit 1
+        ;;
+esac

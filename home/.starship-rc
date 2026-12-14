@@ -1,4 +1,4 @@
-# Nix (macOS only)
+# Nix (macOS only, for nix-darwin system defaults)
 if [ "$(uname)" = "Darwin" ]; then
   if [ -f "/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh" ]; then
     . "/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh"
@@ -19,8 +19,8 @@ setopt appendhistory
 setopt INC_APPEND_HISTORY
 setopt SHARE_HISTORY
 
-# Auto (zsh plugins + direnv) — macOS gets them from nix (~/.nix-profile), Linux/WSL from Homebrew
-_pkg_prefixes=("$HOME/.nix-profile")
+# Auto (zsh plugins + direnv), all from Homebrew
+_pkg_prefixes=()
 command -v brew >/dev/null 2>&1 && _pkg_prefixes+=("$(brew --prefix)")
 for _prefix in "${_pkg_prefixes[@]}"; do
   if [ -f "$_prefix/share/zsh-autosuggestions/zsh-autosuggestions.zsh" ]; then

@@ -67,9 +67,9 @@ fi
 # GitHub SSH key (creates one only if missing)
 $HOME/dotfiles/scripts/setup-ssh
 
-# Offer to clone active personal repos into ~/dev (not wanted on every machine, e.g. work).
+# Offer to clone active personal repos into ~/dev (personal machines only, see scripts/profile).
 # The repo list lives in the gist, so always run the latest version of it.
-if [ -t 0 ]; then
+if [ -t 0 ] && [ "$("$HOME/dotfiles/scripts/profile")" = personal ]; then
     printf "\nClone active personal repos into ~/dev? [y/N] "
     read -r CLONE_REPOS
     case "$CLONE_REPOS" in

@@ -1,0 +1,306 @@
+#!/usr/bin/env bash
+
+# Installs and lists the apps declared in packages.yaml (format documented there).
+#
+#   packages list [--all] [--profile work|personal] [--os mac|linux]
+#       What this machine gets. --profile/--os show another machine's set; --all shows
+#       every entry unfiltered.
+#   packages install [brew] [cask] [system] [script]
+#       Install what's missing for the given methods (default: all four, in that order).
+#       Installs Homebrew and yq first when they're absent.
+#
+# Kept compatible with bash 3.2, which is what a fresh macOS has.
+
+set -eu
+
+DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+MANIFEST="$DOTFILES_DIR/packages.yaml"
+INSTALLERS_DIR="$DOTFILES_DIR/scripts/installers"
+METHODS="brew cask system script"
+
+die() {
+    echo "packages: $*" >&2
+    exit 1
+}
+
+usage() {
+    sed -n '3,10s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"
+}
+
+case "$(uname)" in
+    Darwin) OS=mac ;;
+    *) OS=linux ;;
+esac
+PROFILE="$("$DOTFILES_DIR/scripts/profile")"
+
+# Puts brew on PATH, installing Homebrew when `install` is passed and it's absent.
+ensure_brew() {
+    local bin
+    if ! command -v brew >/dev/null 2>&1; then
+        for bin in /opt/homebrew/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+            if [ -x "$bin" ]; then eval "$("$bin" shellenv bash)"; fi
+        done
+    fi
+    if ! command -v brew >/dev/null 2>&1 && [ "${1:-}" = install ]; then
+        echo "Installing Homebrew..."
+        /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+        ensure_brew
+    fi
+    command -v brew >/dev/null 2>&1
+}
+
+# Sets YQ to mikefarah's yq. Brew's copy is preferred because a distro `yq` can be the
+# unrelated Python one, and .zshrc orders system dirs ahead of brew on Linux.
+ensure_yq() {
+    local candidate
+    ensure_brew "${1:-}" || true
+    for candidate in "${HOMEBREW_PREFIX:-/nonexistent}/bin/yq" "$(command -v yq 2>/dev/null || true)"; do
+        if [ -x "$candidate" ] && "$candidate" --version 2>/dev/null | grep -q mikefarah; then
+            YQ="$candidate"
+            return 0
+        fi
+    done
+    if [ "${1:-}" = install ] && command -v brew >/dev/null 2>&1; then
+        brew install yq
+        YQ="$(brew --prefix)/bin/yq"
+        return 0
+    fi
+    die "yq (mikefarah) not found; run 'packages install' or 'brew install yq'"
+}
+
+# Loads the manifest into ROWS as tab-separated lines: name, method, target, os,
+# depends_on (comma-separated, "-" when empty). One line per method, so an app with
+# `method: [cask, system]` yields two.
+load_rows() {
+    ROWS="$("$YQ" -r 'to_entries[] | .key as $n | (.value // {}) as $v
+        | ([$v.depends_on // []] | flatten | join(",")) as $d
+        | ([$v.method // "brew"] | flatten)[]
+        | [$n, ., ($v.target // "all"), ($v.os // "all"), ($d | sub("^$", "-"))] | @tsv' "$MANIFEST")"
+}
+
+# Names that entry $1 depends on, space-separated.
+deps_of() {
+    awk -F'\t' -v name="$1" '$1 == name && $5 != "-" { gsub(",", " ", $5); print $5; exit }' <<<"$ROWS"
+}
+
+# Whether a machine with profile $2 and OS $3 gets entry $1 by any method.
+gets() {
+    local name method target os deps
+    while IFS=$'\t' read -r name method target os deps; do
+        if [ "$name" = "$1" ] && applies "$method" "$target" "$os" "$2" "$3"; then return 0; fi
+    done <<<"$ROWS"
+    return 1
+}
+
+# Dies when following depends_on from $1 leads back to an entry already in the chain $2.
+check_cycle() {
+    local dep
+    case " $2 " in *" $1 "*) die "depends_on cycle:$2 $1" ;; esac
+    for dep in $(deps_of "$1"); do
+        check_cycle "$dep" "$2 $1"
+    done
+}
+
+validate() {
+    local dupes names name method target os deps dep profile machine_os
+    # yq keeps both entries of a repeated key instead of rejecting it
+    dupes="$("$YQ" -r 'to_entries[].key' "$MANIFEST" | sort | uniq -d | tr '\n' ' ')"
+    [ -z "$dupes" ] || die "duplicate entries in packages.yaml: $dupes"
+    names="$(cut -f1 <<<"$ROWS" | sort -u)"
+    while IFS=$'\t' read -r name method target os deps; do
+        case "$method" in brew | cask | system | script) ;; *) die "$name: unknown method '$method'" ;; esac
+        case "$target" in all | personal | work) ;; *) die "$name: unknown target '$target'" ;; esac
+        case "$os" in all | mac | linux) ;; *) die "$name: unknown os '$os'" ;; esac
+        if [ "$method" = script ] && [ ! -x "$INSTALLERS_DIR/$name" ]; then
+            die "$name: no executable installer at scripts/installers/$name"
+        fi
+        [ "$deps" != "-" ] || continue
+        check_cycle "$name" ""
+        for dep in $(deps_of "$name"); do
+            grep -qx -- "$dep" <<<"$names" || die "$name: depends_on '$dep', which is not in packages.yaml"
+            # Every machine that gets this entry must also get what it depends on
+            for profile in work personal; do
+                for machine_os in mac linux; do
+                    if applies "$method" "$target" "$os" "$profile" "$machine_os" && ! gets "$dep" "$profile" "$machine_os"; then
+                        die "$name: depends_on '$dep', but a $profile $machine_os machine gets $name and not $dep"
+                    fi
+                done
+            done
+        done
+    done <<<"$ROWS"
+}
+
+# Whether a row applies to a machine with profile $4 and OS $5.
+applies() {
+    local method="$1" target="$2" os="$3" profile="$4" machine_os="$5"
+    [ "$target" = all ] || [ "$target" = "$profile" ] || return 1
+    [ "$os" = all ] || [ "$os" = "$machine_os" ] || return 1
+    case "$method" in
+        cask) [ "$machine_os" = mac ] ;;
+        system) [ "$machine_os" = linux ] ;;
+    esac
+}
+
+# Names this machine installs with method $1, in manifest order.
+names_for() {
+    local name method target os deps
+    while IFS=$'\t' read -r name method target os deps; do
+        if [ "$method" = "$1" ] && applies "$method" "$target" "$os" "$PROFILE" "$OS"; then
+            echo "$name"
+        fi
+    done <<<"$ROWS"
+}
+
+cmd_list() {
+    local all=0 profile="$PROFILE" machine_os="$OS" name method target os deps
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --all) all=1 ;;
+            --profile) profile="${2:-}"; shift ;;
+            --os) machine_os="${2:-}"; shift ;;
+            *) usage >&2; exit 1 ;;
+        esac
+        shift
+    done
+    case "$profile" in work | personal) ;; *) die "--profile must be work or personal" ;; esac
+    case "$machine_os" in mac | linux) ;; *) die "--os must be mac or linux" ;; esac
+
+    ensure_yq
+    load_rows
+    validate
+    {
+        printf 'NAME\tMETHOD\tTARGET\tOS\tDEPENDS_ON\n'
+        while IFS=$'\t' read -r name method target os deps; do
+            if [ "$all" = 1 ] || applies "$method" "$target" "$os" "$profile" "$machine_os"; then
+                printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$method" "$target" "$os" "$deps"
+            fi
+        done <<<"$ROWS"
+    } | column -t -s $'\t'
+}
+
+install_brew() {
+    local names
+    names="$(names_for brew)"
+    [ -n "$names" ] || return 0
+    echo "==> Homebrew formulae"
+    printf 'brew "%s"\n' $names | brew bundle --file=- --no-upgrade
+}
+
+install_cask() {
+    local names brewfile keepalive_pid status=0
+    names="$(names_for cask)"
+    [ -n "$names" ] || return 0
+    echo "==> Homebrew casks"
+    brewfile="$(printf 'cask "%s"\n' $names)"
+    if echo "$brewfile" | brew bundle check --file=- --no-upgrade >/dev/null 2>&1; then
+        echo "All casks already installed"
+        return 0
+    fi
+    # Cache sudo credentials once and keep them alive, so each cask that needs sudo
+    # doesn't prompt separately
+    sudo -v || true
+    while true; do sudo -n true; sleep 60; kill -0 "$$" || exit; done 2>/dev/null &
+    keepalive_pid=$!
+    echo "$brewfile" | brew bundle --file=- --no-upgrade --force || status=$?
+    kill "$keepalive_pid" 2>/dev/null || true
+    return "$status"
+}
+
+# Only the missing packages are installed, so one the distro already ships (Ghostty on
+# Omarchy, MangoHud on Bazzite) is left alone. apt isn't covered, since the names differ.
+install_system() {
+    local names pkg ghostty_repo fedora_version
+    local has=() add=() missing=()
+    names="$(names_for system)"
+    [ -n "$names" ] || return 0
+    if command -v pacman >/dev/null 2>&1; then
+        has=(pacman -Q) add=(sudo pacman -S --needed --noconfirm)
+    elif command -v rpm-ostree >/dev/null 2>&1; then
+        # Immutable Fedora (Bazzite, Silverblue): staged install, requires reboot
+        has=(rpm -q) add=(rpm-ostree install --idempotent)
+    elif command -v dnf >/dev/null 2>&1; then
+        has=(rpm -q) add=(sudo dnf install -y)
+    else
+        echo "==> System packages: no supported package manager (pacman, dnf, rpm-ostree); skipping"
+        return 0
+    fi
+    echo "==> System packages"
+    for pkg in $names; do
+        "${has[@]}" "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
+    done
+    if [ ${#missing[@]} -eq 0 ]; then
+        echo "All system packages already installed"
+        return 0
+    fi
+    # Fedora has no ghostty package, so add the COPR that Ghostty's docs point to
+    ghostty_repo="/etc/yum.repos.d/_copr:copr.fedorainfracloud.org:scottames:ghostty.repo"
+    if [ "${has[0]}" = rpm ] && [[ " ${missing[*]} " == *" ghostty "* ]] && [ ! -f "$ghostty_repo" ]; then
+        fedora_version="$(rpm -E %fedora)"
+        sudo curl -fsSL "https://copr.fedorainfracloud.org/coprs/scottames/ghostty/repo/fedora-${fedora_version}/scottames-ghostty-fedora-${fedora_version}.repo" \
+            -o "$ghostty_repo"
+    fi
+    "${add[@]}" "${missing[@]}"
+}
+
+# Runs installer $1 after the script installers it depends on, each at most once.
+# Dependencies installed by another method need no ordering: those methods run first.
+run_installer() {
+    local name="$1" dep
+    case " $SCRIPTS_FAILED " in *" $name "*) return 1 ;; esac
+    case " $SCRIPTS_DONE " in *" $name "*) return 0 ;; esac
+    for dep in $(deps_of "$name"); do
+        case " $SCRIPT_NAMES " in *" $dep "*) ;; *) continue ;; esac
+        if ! run_installer "$dep"; then
+            echo "==> $name: skipped, its dependency $dep failed" >&2
+            SCRIPTS_FAILED="$SCRIPTS_FAILED $name"
+            return 1
+        fi
+    done
+    echo "==> $name"
+    if DOTFILES_PACKAGES_RUN=1 "$INSTALLERS_DIR/$name"; then
+        SCRIPTS_DONE="$SCRIPTS_DONE $name"
+    else
+        SCRIPTS_FAILED="$SCRIPTS_FAILED $name"
+        return 1
+    fi
+}
+
+# Each installer checks for itself whether there is anything to do. A failing one
+# doesn't stop the rest, apart from those that depend on it.
+install_script() {
+    local name
+    SCRIPT_NAMES="$(names_for script | tr '\n' ' ')"
+    SCRIPTS_DONE="" SCRIPTS_FAILED=""
+    [ -n "$SCRIPT_NAMES" ] || return 0
+    # Installers put tools here; needed for their already-installed checks
+    export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$HOME/.deno/bin:$PATH"
+    for name in $SCRIPT_NAMES; do
+        run_installer "$name" || true
+    done
+    if [ -n "$SCRIPTS_FAILED" ]; then
+        echo "packages: installers failed:$SCRIPTS_FAILED" >&2
+        return 1
+    fi
+}
+
+cmd_install() {
+    local methods="$*" method status=0
+    [ -n "$methods" ] || methods="$METHODS"
+    for method in $methods; do
+        case "$method" in brew | cask | system | script) ;; *) usage >&2; exit 1 ;; esac
+    done
+    ensure_yq install
+    load_rows
+    validate
+    echo "Installing packages for a $PROFILE $OS machine"
+    for method in $methods; do
+        "install_$method" || status=$?
+    done
+    return "$status"
+}
+
+case "${1:-}" in
+    list) shift; cmd_list "$@" ;;
+    install) shift; cmd_install "$@" ;;
+    *) usage; [ "${1:-}" = "" ] || [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ] || exit 1 ;;
+esac

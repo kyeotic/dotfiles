@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+
+. "$(dirname "${BASH_SOURCE[0]}")/_guard"
+
+# Bitwarden Secrets CLI, built with cargo (packages.yaml: depends_on rust)
+if [ ! -f "$HOME/.cargo/bin/bws" ]; then
+    "$HOME/.cargo/bin/cargo" install bws --locked
+fi

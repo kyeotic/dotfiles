@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+
+. "$(dirname "${BASH_SOURCE[0]}")/_guard"
+
+if ! command -v stack-sync >/dev/null 2>&1; then
+    mkdir -p "$HOME/.local/bin"
+    curl -fsSL https://raw.githubusercontent.com/kyeotic/stack-sync/main/install | INSTALL_DIR="$HOME/.local/bin" bash
+fi
