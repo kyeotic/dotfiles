@@ -27,10 +27,13 @@ if [[ "$(uname)" == "Linux" ]]; then
     printf '%s\t%s\t%s\n' "$dotfiles" config-desktop "$HOME/.config"
     printf '%s\t%s\t%s\n' "$dotfiles" home-desktop "$HOME"
 
-    # Files for this machine only (e.g. hypr/host.lua), by hostname.
+    # Files for this machine only (e.g. hypr/host.lua, Flatpak overrides), by hostname.
     host_dir="$dotfiles/hosts/$(uname -n)"
     if [[ -d $host_dir/config ]]; then
       printf '%s\t%s\t%s\n' "$host_dir" config "$HOME/.config"
+    fi
+    if [[ -d $host_dir/home ]]; then
+      printf '%s\t%s\t%s\n' "$host_dir" home "$HOME"
     fi
   fi
 fi
