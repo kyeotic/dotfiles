@@ -16,7 +16,7 @@ install:
 init:
     "{{ root }}/scripts/init"
 
-# List what this machine gets; `packages install [brew cask system script]` installs it
+# List what this machine gets; `packages install [brew cask system aur flatpak script]` installs it
 packages *args='list':
     "{{ root }}/scripts/packages" {{ args }}
 

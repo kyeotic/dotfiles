@@ -5,7 +5,11 @@
 #             brew    Homebrew formula (macOS and Linux)
 #             cask    Homebrew cask (macOS only)
 #             system  distro package: pacman, dnf or rpm-ostree (Linux only)
+#             aur     AUR package via paru or yay (Linux; skipped on WSL and off Arch-based distros)
+#             flatpak Flathub app, per user (Linux; skipped on WSL)
 #             script  scripts/installers/<name> (macOS and Linux)
+#   <method>: the package name for that method, when it isn't the entry name, e.g.
+#           `flatpak: com.example.App` or `aur: foo-bin`
 #   target: all (default), personal or work. Which machines get it; see scripts/profile
 #   os:     mac or linux. Only needed when the method doesn't already imply it
 #   depends_on: entries that must be installed first, one name or a list. An installer
@@ -14,6 +18,11 @@
 # `scripts/packages list` shows what this machine gets; `scripts/packages install` applies it.
 
 # --- Apps ---
+bambu-studio:
+  # 3D printer slicer. Linux: Bambu's own Flathub build (the AUR ones lag behind)
+  method: [cask, flatpak]
+  flatpak: com.bambulab.BambuStudio
+  target: personal
 brave-browser:
   method: cask
 clipy:
@@ -49,15 +58,19 @@ rectangle:
 signal:
   method: cask
   target: personal
+solidcraft:
+  # Parametric 3D CAD, Linux only
+  method: aur
+  aur: solidcraft-bin
+  target: personal
 spotify:
   method: cask
   target: personal
 visual-studio-code:
-  method: cask
-vscode:
-  # Microsoft's VS Code on Linux; macOS gets the visual-studio-code cask
-  method: script
-  os: linux
+  # Arch's `code` is Code-OSS (no Microsoft marketplace or Settings Sync), so Linux gets
+  # Microsoft's build from the AUR. Not installed on other distros
+  method: [cask, aur]
+  aur: visual-studio-code-bin
 
 # --- CLI tools ---
 ansible:
@@ -83,6 +96,9 @@ docker:
 eza:
 fd:
 findutils:
+flatpak:
+  # Needed by the flatpak method; Bazzite and Fedora already ship it
+  method: system
 fzf:
 gcc:
 gettext:

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 
-# Installs the apps in packages.yaml that install_shell didn't (casks, system packages,
-# custom installers), then does the machine setup that isn't a package install.
+# Installs the apps in packages.yaml that install_shell didn't (casks, system, AUR and
+# Flatpak packages, custom installers), then does the machine setup that isn't a package install.
 
 DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PROFILE="$("$DOTFILES_DIR/scripts/profile")"
 
-"$DOTFILES_DIR/scripts/packages" install cask system script
+"$DOTFILES_DIR/scripts/packages" install cask system aur flatpak script
 
 # brew may not be on PATH when this wasn't started from zsh
 if ! command -v brew >/dev/null 2>&1; then

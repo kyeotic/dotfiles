@@ -5,8 +5,8 @@
 #   packages list [--all] [--profile work|personal] [--os mac|linux]
 #       What this machine gets. --profile/--os show another machine's set; --all shows
 #       every entry unfiltered.
-#   packages install [brew] [cask] [system] [script]
-#       Install what's missing for the given methods (default: all four, in that order).
+#   packages install [brew] [cask] [system] [aur] [flatpak] [script]
+#       Install what's missing for the given methods (default: all, in that order).
 #       Installs Homebrew and yq first when they're absent.
 #
 # Kept compatible with bash 3.2, which is what a fresh macOS has.
@@ -16,7 +16,7 @@ set -eu
 DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MANIFEST="$DOTFILES_DIR/packages.yaml"
 INSTALLERS_DIR="$DOTFILES_DIR/scripts/installers"
-METHODS="brew cask system script"
+METHODS="brew cask system aur flatpak script"
 
 die() {
     echo "packages: $*" >&2
@@ -69,13 +69,14 @@ ensure_yq() {
 }
 
 # Loads the manifest into ROWS as tab-separated lines: name, method, target, os,
-# depends_on (comma-separated, "-" when empty). One line per method, so an app with
-# `method: [cask, system]` yields two.
+# depends_on (comma-separated, "-" when empty), package. One line per method, so an app
+# with `method: [cask, system]` yields two. The package is the entry's key named after the
+# method (`flatpak: com.example.App`), else the entry name.
 load_rows() {
     ROWS="$("$YQ" -r 'to_entries[] | .key as $n | (.value // {}) as $v
         | ([$v.depends_on // []] | flatten | join(",")) as $d
-        | ([$v.method // "brew"] | flatten)[]
-        | [$n, ., ($v.target // "all"), ($v.os // "all"), ($d | sub("^$", "-"))] | @tsv' "$MANIFEST")"
+        | ([$v.method // "brew"] | flatten)[] as $m
+        | [$n, $m, ($v.target // "all"), ($v.os // "all"), ($d | sub("^$", "-")), ($v[$m] // $n)] | @tsv' "$MANIFEST")"
 }
 
 # Names that entry $1 depends on, space-separated.
@@ -85,8 +86,8 @@ deps_of() {
 
 # Whether a machine with profile $2 and OS $3 gets entry $1 by any method.
 gets() {
-    local name method target os deps
-    while IFS=$'\t' read -r name method target os deps; do
+    local name method target os deps pkg
+    while IFS=$'\t' read -r name method target os deps pkg; do
         if [ "$name" = "$1" ] && applies "$method" "$target" "$os" "$2" "$3"; then return 0; fi
     done <<<"$ROWS"
     return 1
@@ -102,13 +103,14 @@ check_cycle() {
 }
 
 validate() {
-    local dupes names name method target os deps dep profile machine_os
+    local dupes names name method target os deps pkg dep profile machine_os
     # yq keeps both entries of a repeated key instead of rejecting it
     dupes="$("$YQ" -r 'to_entries[].key' "$MANIFEST" | sort | uniq -d | tr '\n' ' ')"
     [ -z "$dupes" ] || die "duplicate entries in packages.yaml: $dupes"
     names="$(cut -f1 <<<"$ROWS" | sort -u)"
-    while IFS=$'\t' read -r name method target os deps; do
-        case "$method" in brew | cask | system | script) ;; *) die "$name: unknown method '$method'" ;; esac
+    while IFS=$'\t' read -r name method target os deps pkg; do
+        case "$method" in brew | cask | system | aur | flatpak | script) ;; *) die "$name: unknown method '$method'" ;; esac
+        case "$pkg" in "" | *[[:space:]]*) die "$name: bad package name '$pkg' for $method" ;; esac
         case "$target" in all | personal | work) ;; *) die "$name: unknown target '$target'" ;; esac
         case "$os" in all | mac | linux) ;; *) die "$name: unknown os '$os'" ;; esac
         if [ "$method" = script ] && [ ! -x "$INSTALLERS_DIR/$name" ]; then
@@ -137,22 +139,32 @@ applies() {
     [ "$os" = all ] || [ "$os" = "$machine_os" ] || return 1
     case "$method" in
         cask) [ "$machine_os" = mac ] ;;
-        system) [ "$machine_os" = linux ] ;;
+        system | aur | flatpak) [ "$machine_os" = linux ] ;;
     esac
 }
 
-# Names this machine installs with method $1, in manifest order.
+# Entries this machine installs with method $1, in manifest order.
 names_for() {
-    local name method target os deps
-    while IFS=$'\t' read -r name method target os deps; do
+    local name method target os deps pkg
+    while IFS=$'\t' read -r name method target os deps pkg; do
         if [ "$method" = "$1" ] && applies "$method" "$target" "$os" "$PROFILE" "$OS"; then
             echo "$name"
         fi
     done <<<"$ROWS"
 }
 
+# Package names this machine installs with method $1, in manifest order.
+pkgs_for() {
+    local name method target os deps pkg
+    while IFS=$'\t' read -r name method target os deps pkg; do
+        if [ "$method" = "$1" ] && applies "$method" "$target" "$os" "$PROFILE" "$OS"; then
+            echo "$pkg"
+        fi
+    done <<<"$ROWS"
+}
+
 cmd_list() {
-    local all=0 profile="$PROFILE" machine_os="$OS" name method target os deps
+    local all=0 profile="$PROFILE" machine_os="$OS" name method target os deps pkg
     while [ $# -gt 0 ]; do
         case "$1" in
             --all) all=1 ;;
@@ -169,10 +181,10 @@ cmd_list() {
     load_rows
     validate
     {
-        printf 'NAME\tMETHOD\tTARGET\tOS\tDEPENDS_ON\n'
-        while IFS=$'\t' read -r name method target os deps; do
+        printf 'NAME\tMETHOD\tTARGET\tOS\tDEPENDS_ON\tPACKAGE\n'
+        while IFS=$'\t' read -r name method target os deps pkg; do
             if [ "$all" = 1 ] || applies "$method" "$target" "$os" "$profile" "$machine_os"; then
-                printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$method" "$target" "$os" "$deps"
+                printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$method" "$target" "$os" "$deps" "$pkg"
             fi
         done <<<"$ROWS"
     } | column -t -s $'\t'
@@ -180,7 +192,7 @@ cmd_list() {
 
 install_brew() {
     local names
-    names="$(names_for brew)"
+    names="$(pkgs_for brew)"
     [ -n "$names" ] || return 0
     echo "==> Homebrew formulae"
     printf 'brew "%s"\n' $names | brew bundle --file=- --no-upgrade
@@ -188,7 +200,7 @@ install_brew() {
 
 install_cask() {
     local names brewfile keepalive_pid status=0
-    names="$(names_for cask)"
+    names="$(pkgs_for cask)"
     [ -n "$names" ] || return 0
     echo "==> Homebrew casks"
     brewfile="$(printf 'cask "%s"\n' $names)"
@@ -211,7 +223,7 @@ install_cask() {
 install_system() {
     local names pkg ghostty_repo fedora_version
     local has=() add=() missing=()
-    names="$(names_for system)"
+    names="$(pkgs_for system)"
     [ -n "$names" ] || return 0
     if command -v pacman >/dev/null 2>&1; then
         has=(pacman -Q) add=(sudo pacman -S --needed --noconfirm)
@@ -240,6 +252,61 @@ install_system() {
             -o "$ghostty_repo"
     fi
     "${add[@]}" "${missing[@]}"
+}
+
+# AUR packages via paru or yay, on Arch-based distros only and not WSL. Only missing
+# ones are installed; the helper asks for sudo itself.
+install_aur() {
+    local names pkg helper
+    local missing=()
+    names="$(pkgs_for aur)"
+    [ -n "$names" ] || return 0
+    if grep -qi microsoft /proc/version 2>/dev/null; then
+        echo "==> AUR packages: WSL; skipping"
+        return 0
+    fi
+    if ! command -v pacman >/dev/null 2>&1; then
+        echo "==> AUR packages: not an Arch-based distro; skipping"
+        return 0
+    fi
+    echo "==> AUR packages"
+    for pkg in $names; do
+        pacman -Q "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
+    done
+    if [ ${#missing[@]} -eq 0 ]; then
+        echo "All AUR packages already installed"
+        return 0
+    fi
+    helper="$(command -v paru || command -v yay || true)"
+    [ -n "$helper" ] || { echo "packages: install paru or yay for: ${missing[*]}" >&2; return 1; }
+    "$helper" -S --needed --noconfirm "${missing[@]}"
+}
+
+# Flathub apps, installed per user (no root). Skipped on WSL and where flatpak isn't
+# installed (it's a `system` entry, which runs first).
+install_flatpak() {
+    local names pkg
+    local missing=()
+    names="$(pkgs_for flatpak)"
+    [ -n "$names" ] || return 0
+    if grep -qi microsoft /proc/version 2>/dev/null; then
+        echo "==> Flatpak apps: WSL; skipping"
+        return 0
+    fi
+    if ! command -v flatpak >/dev/null 2>&1; then
+        echo "==> Flatpak apps: flatpak not installed; skipping"
+        return 0
+    fi
+    echo "==> Flatpak apps"
+    for pkg in $names; do
+        flatpak info "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
+    done
+    if [ ${#missing[@]} -eq 0 ]; then
+        echo "All Flatpak apps already installed"
+        return 0
+    fi
+    flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+    flatpak install --user --noninteractive flathub "${missing[@]}"
 }
 
 # Runs installer $1 after the script installers it depends on, each at most once.
@@ -287,7 +354,7 @@ cmd_install() {
     local methods="$*" method status=0
     [ -n "$methods" ] || methods="$METHODS"
     for method in $methods; do
-        case "$method" in brew | cask | system | script) ;; *) usage >&2; exit 1 ;; esac
+        case "$method" in brew | cask | system | aur | flatpak | script) ;; *) usage >&2; exit 1 ;; esac
     done
     ensure_yq install
     load_rows
