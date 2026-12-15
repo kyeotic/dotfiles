@@ -197,6 +197,11 @@ for i = 1, 10 do
     hl.bind(mainMod .. " + SHIFT + ALT + " .. key, hl.dsp.window.move({ workspace = ws, follow = false }))
 end
 
+-- The "gaming" workspace (G in the bar), where CachyOS's window rules send every game.
+hl.bind(mainMod .. " + G",               hl.dsp.focus({ workspace = "name:gaming" }))
+hl.bind(mainMod .. " + SHIFT + G",       hl.dsp.window.move({ workspace = "name:gaming" }))
+hl.bind(mainMod .. " + SHIFT + ALT + G", hl.dsp.window.move({ workspace = "name:gaming", follow = false }))
+
 hl.bind(mainMod .. " + Tab",          hl.dsp.focus({ workspace = "e+1" }))
 hl.bind(mainMod .. " + SHIFT + Tab",  hl.dsp.focus({ workspace = "e-1" }))
 hl.bind(mainMod .. " + CTRL + Tab",   hl.dsp.focus({ workspace = "previous" }))

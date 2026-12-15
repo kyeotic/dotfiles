@@ -37,8 +37,8 @@ hl.monitor({
 hl.monitor({ output = LG, mode = "preferred", position = "2560x0", scale = 1.5, transform = 1 })
 
 -- Workspaces 1-3 on the main monitor, 4-5 on the portrait one, persistent so the bar always
--- shows all five numbers. Games go to the "gaming" workspace (CachyOS's window rules), kept
--- on the main monitor.
+-- shows all five numbers. Games go to the "gaming" workspace (CachyOS's window rules; Super+G
+-- in binds.lua), kept on the main monitor.
 hl.workspace_rule({ workspace = "1", monitor = ASUS, persistent = true, default = true })
 hl.workspace_rule({ workspace = "2", monitor = ASUS, persistent = true })
 hl.workspace_rule({ workspace = "3", monitor = ASUS, persistent = true })
@@ -52,3 +52,8 @@ hl.workspace_rule({ workspace = "name:gaming", monitor = ASUS })
 hl.on("hyprland.start", function()
     hl.exec_cmd([[sh -c 'for i in $(seq 30); do out=$(hyprctl monitors -j | jq -r --arg d "ASUSTek COMPUTER INC PG27UCDM T6LMAV008925" ".[] | select(.description == \$d) | .name"); [ -n "$out" ] && xrandr --output "$out" --primary 2>/dev/null && exit 0; sleep 1; done']])
 end)
+
+-- Fullscreen games skip compositing with direct scanout (stock misc.lua: direct_scanout = 2), so
+-- their SDR frames reach this always-HDR output without SDR->HDR mapping: crushed blacks and
+-- blown-out whites until something (an overlay, losing focus) forces compositing again.
+hl.config({ render = { direct_scanout = 0 } })

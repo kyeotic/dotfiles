@@ -45,6 +45,20 @@ hl.window_rule({
     workspace        = gamingWorkspace,
 })
 
+-- When the last game closes (or is moved off) while you're on the gaming workspace, go back
+-- to the workspace shown before it, so Hyprland removes the empty G instead of leaving you on
+-- it. Checked on a short timer, since the closing window still counts during its own event.
+local function leaveEmptyGaming()
+    hl.timer(function()
+        local ws = hl.get_active_workspace()
+        if ws and ws.name == "gaming" and ws.windows == 0 then
+            hl.dispatch(hl.dsp.focus({ workspace = "previous" }))
+        end
+    end, { timeout = 100, type = "oneshot" })
+end
+hl.on("window.destroy", leaveEmptyGaming)
+hl.on("window.move_to_workspace", leaveEmptyGaming)
+
 -- Apps
 hl.window_rule({ match = { class = "^(.*\\.exe)$", float = true }, monitor = PRIMARY_MONITOR, center = true, fullscreen_state = 0 })
 hl.window_rule({ match = { class = "^(.*[Ll]auncher.*)$" }, float = true, monitor = PRIMARY_MONITOR })

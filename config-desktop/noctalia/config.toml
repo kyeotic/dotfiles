@@ -41,6 +41,10 @@ shadow = false
 # rotated and stretched on the portrait (transform = 1) monitor.
 transition = []
 
+# No "Now Playing" popup on every track change (YouTube fires one per video while scrolling).
+[osd.kinds]
+media = false
+
 [shell]
 clipboard_image_action_command = "swash --stdin --name \"swash-$(date +'%Y-%m-%d_%H:%M:%S').png\""
 launch_apps_as_systemd_services = true
