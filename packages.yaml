@@ -48,7 +48,10 @@ mangohud:
   method: system
   target: personal
 obsidian:
-  method: cask
+  # Linux: Flathub, since Fedora has no package (so it can't be `system`)
+  method: [cask, flatpak]
+  flatpak: md.obsidian.Obsidian
+  target: personal
 pika:
   method: cask
 raycast:

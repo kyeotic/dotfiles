@@ -5,7 +5,9 @@
 # apps start with) and saves it in ~/.config/uwsm/env (config-desktop/uwsm/env), which sets
 # it at login.
 #
-#   cursor-theme                          list installed themes (* = current)
+#   cursor-theme                          pick one interactively (in a terminal with fzf,
+#                                         else the same as list)
+#   cursor-theme list                     list installed themes (* = current)
 #   cursor-theme <theme> [size] [xtheme]  switch to <theme>, optionally at <size>
 #   cursor-theme size <n>                 keep the theme, change the size
 #   cursor-theme pick [size]              fzf picker: each theme is shown live as you
@@ -142,7 +144,9 @@ pick() {
   check_size "$size"
   old_h="$(saved HYPRCURSOR_THEME)"
   old_x="$(saved XCURSOR_THEME)"
-  if choice="$(themes | fzf --delimiter='\t' --with-nth=1,2 --prompt="cursor (size $size)> " \
+  local pos
+  pos="$(themes | cut -f1 | grep -nxF "$old_h" | cut -d: -f1)"
+  if choice="$(themes | fzf --bind "load:pos(${pos:-1})" --delimiter='\t' --with-nth=1,2 --prompt="cursor (size $size)> " \
       --header='move to try it, Enter keeps it, Esc cancels' \
       --bind "focus:execute-silent('$self' --preview {1} $size)")"; then
     set_theme "${choice%%$'\t'*}" "$size"
@@ -153,8 +157,9 @@ pick() {
 }
 
 case "${1:-}" in
-  ""|list) list ;;
-  -h|--help|help) sed -n '3,17s/^# \{0,1\}//p' "$self" ;;
+  "") if [[ -t 0 && -t 1 ]] && command -v fzf >/dev/null 2>&1; then pick; else list; fi ;;
+  list) list ;;
+  -h|--help|help) sed -n '3,19s/^# \{0,1\}//p' "$self" ;;
   size) [[ -n ${2:-} ]] || die "usage: cursor-theme size <n>"
         set_theme "$(saved HYPRCURSOR_THEME)" "$2" "$(saved XCURSOR_THEME)" ;;
   pick) pick "${2:-}" ;;
