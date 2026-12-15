@@ -28,13 +28,18 @@ shadow = false
 [idle]
 # Every idle behavior is off by default, so nothing turned the screens off: the ASUS OLED
 # slept through its own panel power saving, and the LG stayed on all night behind the lock.
-# Screen off (DPMS) after 11 minutes idle, or 30 seconds once locked.
+# Screen off (DPMS) after 3 minutes idle, or 30 seconds once locked; lock after 5 minutes.
     # Overriding the block drops its defaults, so action has to be restated.
     [idle.behavior.screen-off]
     action = "screen_off"
     enabled = true
-    timeout = 660.0
+    timeout = 180.0
     locked_timeout = 30.0
+
+    [idle.behavior.lock]
+    action = "lock"
+    enabled = true
+    timeout = 300.0
 
 [lockscreen]
 # No lock/unlock transitions: they animate a screencopy of each monitor, which comes out
