@@ -43,7 +43,10 @@ theme_dir() {
 has_xcursor() { [[ -d $1/cursors ]]; }
 has_hyprcursor() { [[ -f $1/manifest.hl || -f $1/manifest.toml ]]; }
 
-# Installed cursor themes, one per line: name TAB kinds
+# A theme's name as shown: without the "-cursors"/"_cursors" most theme names carry.
+short_name() { sed -E 's/[-_]cursors?([-_]|$)/\1/' <<<"$1"; }
+
+# Installed cursor themes, one per line: name TAB shown name TAB kinds, by shown name
 themes() {
   local d t kinds
   for d in "${ICON_DIRS[@]}"; do
@@ -53,19 +56,25 @@ themes() {
       kinds=""
       has_hyprcursor "$t" && kinds="hyprcursor"
       has_xcursor "$t" && kinds="${kinds:+$kinds+}xcursor"
-      [[ -n $kinds ]] && printf '%s\t%s\n' "${t##*/}" "$kinds"
+      [[ -n $kinds ]] && printf '%s\t%s\t%s\n' "${t##*/}" "$(short_name "${t##*/}")" "$kinds"
     done
-  done | sort -u -t$'\t' -k1,1
+  done | sort -u -t$'\t' -k1,1 | sort -t$'\t' -k2,2
+}
+
+# The installed theme a name refers to: its real name, or the shown (short) one.
+real_name() {
+  theme_dir "$1" >/dev/null && { echo "$1"; return; }
+  themes | awk -F'\t' -v n="$1" '$2 == n { print $1; found = 1; exit } END { exit !found }'
 }
 
 list() {
-  local cur_h cur_x name kinds mark
+  local cur_h cur_x name short kinds mark
   cur_h="$(saved HYPRCURSOR_THEME)"
   cur_x="$(saved XCURSOR_THEME)"
-  while IFS=$'\t' read -r name kinds; do
+  while IFS=$'\t' read -r name short kinds; do
     mark=" "
     [[ $name == "$cur_h" || $name == "$cur_x" ]] && mark="*"
-    printf '%s %-38s %s\n' "$mark" "$name" "$kinds"
+    printf '%s %-30s %s\n' "$mark" "$short" "$kinds"
   done < <(themes)
   echo "size: $(saved HYPRCURSOR_SIZE)"
 }
@@ -128,10 +137,12 @@ resolve_xtheme() {
 check_size() { [[ $1 =~ ^[0-9]+$ ]] && (( $1 >= 8 && $1 <= 256 )) || die "size must be a number from 8 to 256"; }
 
 set_theme() {
-  local theme="$1" size="${2:-$(saved HYPRCURSOR_SIZE)}" xtheme
+  local theme size="${2:-$(saved HYPRCURSOR_SIZE)}" xtheme xarg="${3:-}"
+  theme="$(real_name "$1")" || die "no cursor theme named '$1' (run cursor-theme list)"
+  [[ -z $xarg ]] || xarg="$(real_name "$xarg")" || die "no cursor theme named '$3'"
   size="${size:-24}"
   check_size "$size"
-  xtheme="$(resolve_xtheme "$theme" "${3:-}")"
+  xtheme="$(resolve_xtheme "$theme" "$xarg")"
   apply "$theme" "$size" "$xtheme"
   save "$theme" "$size" "$xtheme"
   echo "cursor: $theme, size $size$([[ $xtheme != "$theme" ]] && echo " (GTK/XWayland apps: $xtheme)")"
@@ -144,13 +155,21 @@ pick() {
   check_size "$size"
   old_h="$(saved HYPRCURSOR_THEME)"
   old_x="$(saved XCURSOR_THEME)"
-  local pos
+  local pos focused
   pos="$(themes | cut -f1 | grep -nxF "$old_h" | cut -d: -f1)"
-  if choice="$(themes | fzf --bind "load:pos(${pos:-1})" --delimiter='\t' --with-nth=1,2 --prompt="cursor (size $size)> " \
+  # Previews run in the background, debounced: each focus writes its theme to $focused,
+  # and the preview fires only if that's still the focused theme 80ms later. So a held
+  # arrow key scrolls freely (a cursor switch takes Hyprland up to ~50ms, longer than
+  # key repeat) and the cursor lands on wherever it stops.
+  focused="$(mktemp)"
+  trap 'rm -f "$focused"' RETURN
+  if choice="$(themes | fzf --bind "load:pos(${pos:-1})" --delimiter='\t' --with-nth=2,3 --prompt="cursor (size $size)> " \
       --header='move to try it, Enter keeps it, Esc cancels' \
-      --bind "focus:execute-silent('$self' --preview {1} $size)")"; then
+      --bind "focus:execute-silent(echo {1} > '$focused'; (sleep 0.08; [ \"\$(cat '$focused')\" = {1} ] && '$self' --preview {1} $size) >/dev/null 2>&1 &)")"; then
+    : > "$focused"; sleep 0.1   # drop a pending preview before the final apply
     set_theme "${choice%%$'\t'*}" "$size"
   else
+    : > "$focused"; sleep 0.1
     apply "$old_h" "$(saved HYPRCURSOR_SIZE)" "$old_x"
     echo "cursor: unchanged ($old_h)"
   fi

@@ -2,3 +2,4 @@
 fonts/
 /.claude/settings.local.json
 thoughts/
+__pycache__/

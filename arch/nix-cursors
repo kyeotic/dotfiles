@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""Install cursor themes that only exist as source builds, without building them: fetch the
+latest build of each named nixpkgs package from the NixOS build farm (Hydra) and its binary
+cache, check the cache's signature and hashes, and unpack its share/icons/* themes into
+~/.local/share/icons. No Nix install and no root needed.
+
+  nix-cursors <nixpkgs-attr>...           install or update (skipped when already current)
+  nix-cursors --check <nixpkgs-attr>...   only print "would install <attr>" for each one
+                                          that is missing or out of date
+
+Used by arch/setup-desktop for themes with no prebuilt Arch package (material-cursors).
+Needs Python 3.14+ (compression.zstd), curl and openssl.
+"""
+
+import base64
+import hashlib
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HYDRA = "https://hydra.nixos.org/job/nixpkgs/trunk/{attr}.x86_64-linux/latest"
+CACHE = "https://cache.nixos.org"
+# cache.nixos.org's signing key, as published in Nix's default config
+CACHE_KEY = ("cache.nixos.org-1", "6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=")
+ICONS = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "icons"
+STATE = ICONS / ".nix-cursors"  # one file per attr, holding the installed store path
+NIX32 = "0123456789abcdfghijklmnpqrsvwxyz"
+
+
+def fail(msg):
+    sys.exit(f"nix-cursors: {msg}")
+
+
+def get(url, accept=None):
+    # curl, not urllib: Hydra's bot filter serves a decoy HTML page to urllib
+    cmd = ["curl", "-fsSL", "--max-time", "120", *(["-H", f"Accept: {accept}"] if accept else []), url]
+    r = subprocess.run(cmd, capture_output=True)
+    if r.returncode != 0:
+        fail(f"download failed: {url}")
+    return r.stdout
+
+
+def nix32(digest):
+    out = []
+    for n in range(len(digest) * 8 // 5 + (1 if len(digest) * 8 % 5 else 0) - 1, -1, -1):
+        b, i, j = n * 5, n * 5 // 8, n * 5 % 8
+        c = digest[i] >> j
+        if i + 1 < len(digest):
+            c |= digest[i + 1] << (8 - j)
+        out.append(NIX32[c & 0x1F])
+    return "".join(out)
+
+
+def check_hash(data, expected, what):
+    algo, _, value = expected.partition(":")
+    if algo != "sha256" or nix32(hashlib.sha256(data).digest()) != value:
+        fail(f"{what} hash mismatch")
+
+
+def verify_sig(info):
+    refs = ",".join(f"/nix/store/{r}" for r in info.get("References", "").split())
+    fingerprint = f"1;{info['StorePath']};{info['NarHash']};{info['NarSize']};{refs}".encode()
+    sigs = dict(s.split(":", 1) for s in info.get("Sig", "").split())
+    if CACHE_KEY[0] not in sigs:
+        fail(f"{info['StorePath']} is not signed by {CACHE_KEY[0]}")
+    der = bytes.fromhex("302a300506032b6570032100") + base64.b64decode(CACHE_KEY[1])
+    with tempfile.TemporaryDirectory() as tmp:
+        pub, msg, sig = Path(tmp, "pub.der"), Path(tmp, "msg"), Path(tmp, "sig")
+        pub.write_bytes(der)
+        msg.write_bytes(fingerprint)
+        sig.write_bytes(base64.b64decode(sigs[CACHE_KEY[0]]))
+        ok = subprocess.run(["openssl", "pkeyutl", "-verify", "-pubin", "-keyform", "DER", "-inkey", pub,
+                             "-rawin", "-in", msg, "-sigfile", sig], capture_output=True).returncode == 0
+    if not ok:
+        fail(f"bad signature on {info['StorePath']}")
+
+
+def unpack_nar(data, dest):
+    """Extract a NAR (Nix archive) into dest."""
+    f = io.BytesIO(data)
+
+    def string():
+        n = int.from_bytes(f.read(8), "little")
+        s = f.read(n)
+        f.read(-n % 8)
+        return s
+
+    def expect(*tokens):
+        for t in tokens:
+            got = string()
+            if got != t:
+                fail(f"bad archive: expected {t!r}, got {got[:40]!r}")
+
+    def node(path):
+        expect(b"(", b"type")
+        kind = string()
+        if kind == b"regular":
+            tok = string()
+            executable = tok == b"executable"
+            if executable:
+                expect(b"")
+                tok = string()
+            if tok != b"contents":
+                fail("bad archive: no contents")
+            path.write_bytes(string())
+            if executable:
+                path.chmod(0o755)
+            expect(b")")
+        elif kind == b"symlink":
+            expect(b"target")
+            target = string().decode()
+            if target.startswith("/"):
+                fail(f"bad archive: absolute symlink {target}")
+            path.symlink_to(target)
+            expect(b")")
+        elif kind == b"directory":
+            path.mkdir()
+            while (tok := string()) == b"entry":
+                expect(b"(", b"name")
+                name = string().decode()
+                if name in ("", ".", "..") or "/" in name:
+                    fail(f"bad archive: entry name {name!r}")
+                expect(b"node")
+                node(path / name)
+                expect(b")")
+            if tok != b")":
+                fail("bad archive: unterminated directory")
+        else:
+            fail(f"bad archive: node type {kind!r}")
+
+    expect(b"nix-archive-1")
+    node(dest)
+
+
+def latest(attr):
+    build = json.loads(get(HYDRA.format(attr=attr), accept="application/json"))
+    if build.get("buildstatus") != 0:
+        fail(f"no successful Hydra build of {attr}")
+    return build["buildoutputs"]["out"]["path"]
+
+
+def installed(attr):
+    f = STATE / attr
+    return f.read_text().strip() if f.exists() else None
+
+
+def install(attr, store_path):
+    from compression import zstd
+
+    h = store_path.removeprefix("/nix/store/").split("-", 1)[0]
+    info = dict(line.split(": ", 1) for line in get(f"{CACHE}/{h}.narinfo").decode().splitlines() if ": " in line)
+    if info.get("StorePath") != store_path:
+        fail(f"narinfo is for {info.get('StorePath')}, not {store_path}")
+    verify_sig(info)
+    blob = get(f"{CACHE}/{info['URL']}")
+    check_hash(blob, info["FileHash"], "download")
+    comp = info.get("Compression", "none")
+    nar = zstd.decompress(blob) if comp == "zstd" else blob if comp == "none" else fail(f"unsupported compression {comp}")
+    check_hash(nar, info["NarHash"], "archive")
+
+    ICONS.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=ICONS) as tmp:
+        root = Path(tmp, "out")
+        unpack_nar(nar, root)
+        themes = [d for d in (root / "share/icons").iterdir() if d.is_dir()] if (root / "share/icons").is_dir() else []
+        if not themes:
+            fail(f"{attr} has no share/icons themes")
+        for theme in themes:
+            target = ICONS / theme.name
+            if target.exists() or target.is_symlink():
+                shutil.rmtree(target) if target.is_dir() and not target.is_symlink() else target.unlink()
+            theme.rename(target)
+            print(f"nix-cursors: installed {theme.name}")
+    STATE.mkdir(exist_ok=True)
+    (STATE / attr).write_text(store_path + "\n")
+
+
+def main(args):
+    check = args[:1] == ["--check"]
+    attrs = args[1:] if check else args
+    if not attrs or any(a.startswith("-") for a in attrs):
+        fail("usage: nix-cursors [--check] <nixpkgs-attr>...")
+    for attr in attrs:
+        path = latest(attr)
+        if installed(attr) == path:
+            continue
+        if check:
+            print(f"would install {attr}")
+        else:
+            install(attr, path)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

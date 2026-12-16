@@ -8,6 +8,8 @@
 #   omasnap  screenshots with an annotation overlay (Print, Super+Ctrl+Alt+C)
 # From the AUR (needs paru or yay; CachyOS ships paru):
 #   cursor themes to pick from with arch/cursor-theme
+# From the NixOS binary cache, prebuilt (see arch/nix-cursors), into ~/.local/share/icons:
+#   cursor themes that only exist as source builds on Arch
 #
 # Dictation (Superwhisper) has its own setup steps: arch/setup-dictation.
 
@@ -21,7 +23,10 @@ AUR_PACKAGES=(
   catppuccin-cursors-latte
   catppuccin-cursors-macchiato
   catppuccin-cursors-mocha
+  phinger-cursors
 )
+# nixpkgs attributes; no root needed
+NIX_CURSORS=(material-cursors)
 
 if ! command -v pacman >/dev/null 2>&1 || grep -qi microsoft /proc/version 2>/dev/null \
     || [[ "$(uname -m)" != x86_64 ]]; then
@@ -37,6 +42,7 @@ done
 if [[ "${1:-}" == --check ]]; then
   command -v omasnap >/dev/null 2>&1 || echo "would install ${PACKAGES[*]}"
   ((${#missing_aur[@]} == 0)) || echo "would install ${missing_aur[*]}"
+  "$(dirname "${BASH_SOURCE[0]}")/nix-cursors" --check "${NIX_CURSORS[@]}"
   exit 0
 fi
 
@@ -47,3 +53,5 @@ if ((${#missing_aur[@]})); then
   [[ -n $AUR_HELPER ]] || { echo "setup-desktop: install paru or yay first"; exit 1; }
   "$AUR_HELPER" -S --needed --noconfirm "${missing_aur[@]}"
 fi
+
+"$(dirname "${BASH_SOURCE[0]}")/nix-cursors" "${NIX_CURSORS[@]}"
