@@ -8,8 +8,11 @@ $HOME/dotfiles/scripts/install_apps
 # install_apps puts tools in ~/.local/bin, which is only on PATH via .zshrc
 export PATH="$HOME/.local/bin:$PATH"
 
-# Sync vault secrets if config exists
-if [[ -f "$HOME/dotfiles/.vault-sync.toml" ]]; then
+# Sync vault secrets if config exists. Personal machines only: vault-sync and
+# bws aren't installed on work machines, and the secrets (SMB share, personal
+# API tokens) don't belong there
+if [[ -f "$HOME/dotfiles/.vault-sync.toml" ]] \
+    && [[ "$($HOME/dotfiles/scripts/profile)" == personal ]]; then
   if command -v vault-sync >/dev/null 2>&1; then
     (cd "$HOME/dotfiles" && vault-sync sync)
   else
