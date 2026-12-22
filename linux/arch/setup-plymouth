@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 
 # Install the `dotfiles` Plymouth theme: CachyOS's boot splash (spinner, disk-unlock prompt)
-# over arch/plymouth/background.png instead of the firmware logo. To change the background,
+# over linux/arch/plymouth/background.png instead of the firmware logo. To change the background,
 # replace that PNG (Plymouth only reads PNG) and rerun.
 #
 # Builds /usr/share/plymouth/themes/dotfiles from the cachyos theme's images plus the files in
-# arch/plymouth/, sets it as the default theme and rebuilds the initramfs, which carries the
+# linux/arch/plymouth/, sets it as the default theme and rebuilds the initramfs, which carries the
 # theme. Does nothing when the installed theme is already current. Re-runs itself with sudo.
 # `--check` only reports. CachyOS (Arch with cachyos-plymouth-theme) only.
 

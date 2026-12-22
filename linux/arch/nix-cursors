@@ -8,7 +8,7 @@ cache, check the cache's signature and hashes, and unpack its share/icons/* them
   nix-cursors --check <nixpkgs-attr>...   only print "would install <attr>" for each one
                                           that is missing or out of date
 
-Used by arch/setup-desktop for themes with no prebuilt Arch package (material-cursors).
+Used by linux/arch/setup-desktop for themes with no prebuilt Arch package (material-cursors).
 Needs Python 3.14+ (compression.zstd), curl and openssl.
 """
 

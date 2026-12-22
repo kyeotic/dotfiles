@@ -10,7 +10,7 @@
 # default coding agent with the diff and the stow-drift skill, like Omarchy's
 # crash reports (omarchy-crash-watch, omarchy-agent-crash).
 #
-# Run by config-linux/systemd/user/dotfiles-drift-watch.service. It watches the
+# Run by linux/base/config/systemd/user/dotfiles-drift-watch.service. It watches the
 # directories that held stowed files when it started, so restart the service after
 # stowing a file into a new directory.
 

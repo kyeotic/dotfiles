@@ -107,33 +107,33 @@ function linux-setup {
 }
 
 function setup-nas-mounts {
-  ~/dotfiles/linux/setup-nas-mounts "$@"
+  ~/dotfiles/linux/base/setup-nas-mounts "$@"
 }
 
 function setup-ark {
-  ~/dotfiles/linux/setup-ark "$@"
+  ~/dotfiles/linux/base/setup-ark "$@"
 }
 
 function setup-desktop {
-  ~/dotfiles/arch/setup-desktop "$@"
+  ~/dotfiles/linux/arch/setup-desktop "$@"
 }
 
 function setup-plymouth {
-  ~/dotfiles/arch/setup-plymouth "$@"
+  ~/dotfiles/linux/arch/setup-plymouth "$@"
 }
 
 function cursor-theme {
-  ~/dotfiles/arch/cursor-theme "$@"
+  ~/dotfiles/linux/arch/cursor-theme "$@"
 }
 
 function omarchy-pkg {
-  ~/dotfiles/arch/omarchy-pkg "$@"
+  ~/dotfiles/linux/arch/omarchy-pkg "$@"
 }
 
 function setup-dictation {
-  ~/dotfiles/arch/setup-dictation "$@"
+  ~/dotfiles/linux/arch/setup-dictation "$@"
 }
 
 function setup-espanso {
-  ~/dotfiles/arch/setup-espanso "$@"
+  ~/dotfiles/linux/arch/setup-espanso "$@"
 }

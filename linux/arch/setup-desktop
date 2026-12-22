@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 
-# Install or update the desktop tools for the CachyOS Hyprland desktop in config-desktop/.
+# Install or update the desktop tools for the CachyOS Hyprland desktop in linux/desktop/.
 # Idempotent; rerun to update. x86_64 Arch-based Linux desktops only. `--check` only
 # prints what would be installed ("would install ...").
 #
-# From Omarchy's package repo (see arch/omarchy-pkg):
+# From Omarchy's package repo (see linux/arch/omarchy-pkg):
 #   omasnap  screenshots with an annotation overlay (Print, Super+Ctrl+Alt+C)
 # From the AUR (needs paru or yay; CachyOS ships paru):
-#   cursor themes to pick from with arch/cursor-theme
-# From the NixOS binary cache, prebuilt (see arch/nix-cursors), into ~/.local/share/icons:
+#   cursor themes to pick from with linux/arch/cursor-theme
+# From the NixOS binary cache, prebuilt (see linux/arch/nix-cursors), into ~/.local/share/icons:
 #   cursor themes that only exist as source builds on Arch
 #
-# Dictation (Superwhisper) has its own setup steps: arch/setup-dictation.
+# Dictation (Superwhisper) has its own setup steps: linux/arch/setup-dictation.
 
 set -euo pipefail
 

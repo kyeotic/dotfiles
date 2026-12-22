@@ -3,8 +3,8 @@
 # Set up this Linux machine's system config and desktop services. Idempotent.
 #
 #   1. linux/apply: /etc files (udev rules, systemd drop-ins, modules) and firewall
-#      rules from linux/ and hosts/<hostname>/ (sudo)
-#   2. On the personal desktop: enable and start the user services config-desktop/
+#      rules from linux/base/ and linux/hosts/<hostname>/ (sudo)
+#   2. On the personal desktop: enable and start the user services linux/desktop/
 #      ships (steam-ptt), once scripts/stow has linked them
 #   3. Where gnome-keyring is installed: enable its user socket (Secret Service)
 #
@@ -22,7 +22,7 @@ dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 echo "== System config"
 "$dir/apply"
 
-# User services from config-desktop/systemd/user, enabled only where they're linked.
+# User services from linux/desktop/config/systemd/user, enabled only where they're linked.
 services=(steam-ptt.service)
 for service in "${services[@]}"; do
   [[ -e $HOME/.config/systemd/user/$service ]] || continue
@@ -37,7 +37,7 @@ for service in "${services[@]}"; do
 done
 
 # gnome-keyring (packages.yaml, personal): the Secret Service, started on demand. PAM
-# (hosts/<hostname>/etc/pam.d/greetd) unlocks it at login.
+# (linux/hosts/<hostname>/etc/pam.d/greetd) unlocks it at login.
 if [[ -e /usr/lib/systemd/user/gnome-keyring-daemon.socket ]]; then
   echo "== gnome-keyring-daemon.socket"
   if systemctl --user is-enabled --quiet gnome-keyring-daemon.socket; then

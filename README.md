@@ -69,7 +69,8 @@ nix-switch
 
 [GNU Stow](https://www.gnu.org/software/stow/) manages symlinks from this repo into your home directory:
 - `home/` maps to `~/` (`.zshrc`, `.zsh_aliases`, `.gitconfig`, etc.)
-- `.config/` maps to `~/.config/` (starship, kitty, ghostty, hypr, etc.)
+- `.config/` maps to `~/.config/` (starship, kitty, ghostty, etc.)
+- `linux/` holds everything Linux-only: its `config/` and `home/` folders map to `~/.config/` and `~/`, depending on the machine (see [`linux/AGENTS.md`](linux/AGENTS.md))
 
 Re-link after adding new dotfiles:
 

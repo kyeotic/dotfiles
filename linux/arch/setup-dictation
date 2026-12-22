@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 
 # Set up dictation end to end: Superwhisper, offline, driven by the Hyprland keys in
-# config-desktop/hypr/config/binds.lua (F9 hold to talk, Super+Ctrl+X toggle).
+# linux/desktop/config/hypr/config/binds.lua (F9 hold to talk, Super+Ctrl+X toggle).
 # x86_64 Arch-based Linux desktops only; skipped elsewhere.
 #
 # Idempotent: every step checks its own state, so rerun it to finish an interrupted
 # setup or to update Superwhisper.
 #
 #   1. Install or update superwhisper-bin. It isn't in the AUR: it's packaged in
-#      Omarchy's repo, installed from there by arch/omarchy-pkg (sudo).
+#      Omarchy's repo, installed from there by linux/arch/omarchy-pkg (sudo).
 #   2. Run the package's per-user setup (user service, launcher, URL handler).
 #   3. Move Superwhisper's own shortcut off the keys Hyprland uses.
 #   4. Download the Offline models (~2.2 GB, one at a time) and select Offline, so no

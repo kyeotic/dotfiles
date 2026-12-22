@@ -26,7 +26,7 @@ if [[ -t 0 ]]; then
     printf "\nMount KYE-NAS SMB shares at /mnt? [y/N] "
     read -r MOUNT_NAS
     if [[ "$MOUNT_NAS" =~ ^[Yy] ]]; then
-      $HOME/dotfiles/linux/setup-nas-mounts || echo "NAS mount setup failed; rerun setup-nas-mounts later"
+      $HOME/dotfiles/linux/base/setup-nas-mounts || echo "NAS mount setup failed; rerun setup-nas-mounts later"
     fi
   fi
 
@@ -36,7 +36,7 @@ if [[ -t 0 ]]; then
     printf "\nMount the ark partition (Steam library) at /ark? [y/N] "
     read -r MOUNT_ARK
     if [[ "$MOUNT_ARK" =~ ^[Yy] ]]; then
-      $HOME/dotfiles/linux/setup-ark || echo "ark mount setup failed; rerun setup-ark later"
+      $HOME/dotfiles/linux/base/setup-ark || echo "ark mount setup failed; rerun setup-ark later"
     fi
   fi
 
@@ -54,21 +54,21 @@ if [[ -t 0 ]]; then
   if [[ "$(uname)" == "Linux" ]] && command -v pacman >/dev/null 2>&1 \
       && ! grep -qi microsoft /proc/version 2>/dev/null \
       && [[ "$($HOME/dotfiles/scripts/profile)" == personal ]] \
-      && $HOME/dotfiles/arch/setup-desktop --check | grep -q '^would'; then
+      && $HOME/dotfiles/linux/arch/setup-desktop --check | grep -q '^would'; then
     printf "\nInstall the desktop tools (Omasnap screenshots, cursor themes)? [y/N] "
     read -r SETUP_DESKTOP
     if [[ "$SETUP_DESKTOP" =~ ^[Yy] ]]; then
-      $HOME/dotfiles/arch/setup-desktop || echo "desktop tools setup failed; rerun setup-desktop later"
+      $HOME/dotfiles/linux/arch/setup-desktop || echo "desktop tools setup failed; rerun setup-desktop later"
     fi
   fi
 
   # Boot splash with our background (disk-unlock screen); needs sudo. Personal CachyOS desktops only
   if [[ "$(uname)" == "Linux" ]] && [[ "$($HOME/dotfiles/scripts/profile)" == personal ]] \
-      && $HOME/dotfiles/arch/setup-plymouth --check | grep -q '^would'; then
+      && $HOME/dotfiles/linux/arch/setup-plymouth --check | grep -q '^would'; then
     printf "\nInstall the boot splash theme (custom background)? [y/N] "
     read -r SETUP_PLYMOUTH
     if [[ "$SETUP_PLYMOUTH" =~ ^[Yy] ]]; then
-      $HOME/dotfiles/arch/setup-plymouth || echo "boot splash setup failed; rerun setup-plymouth later"
+      $HOME/dotfiles/linux/arch/setup-plymouth || echo "boot splash setup failed; rerun setup-plymouth later"
     fi
   fi
 
@@ -78,7 +78,7 @@ if [[ -t 0 ]]; then
     printf "\nSet up Superwhisper dictation? [y/N] "
     read -r SETUP_DICTATION
     if [[ "$SETUP_DICTATION" =~ ^[Yy] ]]; then
-      $HOME/dotfiles/arch/setup-dictation || echo "dictation setup failed; rerun setup-dictation later"
+      $HOME/dotfiles/linux/arch/setup-dictation || echo "dictation setup failed; rerun setup-dictation later"
     fi
   fi
 
@@ -87,7 +87,7 @@ if [[ -t 0 ]]; then
     printf "\nSet up espanso text expansion? [y/N] "
     read -r SETUP_ESPANSO
     if [[ "$SETUP_ESPANSO" =~ ^[Yy] ]]; then
-      $HOME/dotfiles/arch/setup-espanso || echo "espanso setup failed; rerun setup-espanso later"
+      $HOME/dotfiles/linux/arch/setup-espanso || echo "espanso setup failed; rerun setup-espanso later"
     fi
   fi
 fi

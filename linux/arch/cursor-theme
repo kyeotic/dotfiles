@@ -2,7 +2,7 @@
 
 # Switch the Hyprland desktop's mouse cursor theme and size in one step: applies it to the
 # running session (hyprctl, GTK's gsettings, and the systemd/dbus environment that launcher
-# apps start with) and saves it in ~/.config/uwsm/env (config-desktop/uwsm/env), which sets
+# apps start with) and saves it in ~/.config/uwsm/env (linux/desktop/config/uwsm/env), which sets
 # it at login.
 #
 #   cursor-theme                          pick one interactively (in a terminal with fzf,

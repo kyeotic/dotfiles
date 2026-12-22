@@ -104,7 +104,7 @@ hl.bind(mainMod .. " + SHIFT + comma",      hl.dsp.exec_cmd(noctCall .. "notific
 hl.bind(mainMod .. " + CTRL + ALT + comma", hl.dsp.exec_cmd(noctCall .. "notification-dnd-toggle"))
 hl.bind(mainMod .. " + CTRL + comma",       hl.dsp.exec_cmd(noctCall .. "panel-toggle control-center notifications"))
 
--- Screenshots: Omasnap (arch/setup-desktop), Omarchy's capture and annotation overlay;
+-- Screenshots: Omasnap (linux/arch/setup-desktop), Omarchy's capture and annotation overlay;
 -- Noctalia's region screenshot until it's installed. In the overlay, `?` shows the
 -- shortcuts card (it stays on once opened), `S` switches to scrolling capture, `E`
 -- annotates after capture. Each press toggles: the second dismisses the overlay.
@@ -253,7 +253,7 @@ hl.bind("mouse:276", hl.dsp.global(discord_ptt))
 ---- DICTATION ----
 -------------------
 
--- Superwhisper (arch/setup-dictation), called directly. It also insists on a toggle
+-- Superwhisper (linux/arch/setup-dictation), called directly. It also insists on a toggle
 -- of its own, which setup-dictation moves to Ctrl+Alt+Space. Not Alt+Space: Left Alt is
 -- push-to-talk above and passes through, so Space while talking would toggle dictation.
 bind_hold("F9", "superwhisper start", "superwhisper stop")

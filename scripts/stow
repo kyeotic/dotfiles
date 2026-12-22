@@ -5,9 +5,10 @@ mkdir -p ~/.config
 
 # Dirs that apps write their own files into must exist as real dirs first. Otherwise, on a
 # fresh machine, stow links the whole dir into the repo, and credentials, sessions and
-# generated units land in the working tree.
+# generated units land in the working tree. Dirs that several packages under linux/ share
+# (hypr, systemd/user) belong here too: stow can't split a dir one of them linked whole.
 mkdir -p ~/.claude
-[[ "$(uname)" == "Linux" ]] && mkdir -p ~/.config/systemd/user ~/.config/wireplumber/wireplumber.conf.d ~/.local/share/applications ~/.local/share/flatpak/overrides
+[[ "$(uname)" == "Linux" ]] && mkdir -p ~/.config/hypr ~/.config/systemd/user ~/.config/wireplumber/wireplumber.conf.d ~/.local/share/applications ~/.local/share/flatpak/overrides
 
 # Conflicts are moved here (same path relative to ~) rather than deleted.
 backup_dir="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/backup/$(date +%Y%m%d-%H%M%S)"

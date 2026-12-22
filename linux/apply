@@ -6,11 +6,11 @@
 #   linux/apply --check   only report what would change; changes nothing, needs no root
 #
 # What it manages, on any distro (not WSL):
-#   /etc      every file under linux/etc/ and hosts/<hostname>/etc/ is copied to the same
-#             path under /etc (root:root 0644), then udev, systemd or kernel modules are
+#   /etc      every file under linux/base/etc/ and linux/hosts/<hostname>/etc/ is copied
+#             to the same path under /etc (root:root 0644), then udev, systemd or kernel modules are
 #             reloaded if any of their files changed. Copied, not linked: udev and systemd
 #             can read them before /home is mounted.
-#   firewall  the ufw rules in hosts/<hostname>/ufw-rules, when ufw is installed
+#   firewall  the ufw rules in linux/hosts/<hostname>/ufw-rules, when ufw is installed
 #
 # Not removed: a file deleted from the repo stays in /etc until removed by hand.
 
@@ -33,7 +33,7 @@ if ((!check && EUID != 0)); then
 fi
 
 root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
-host_dir="$root/hosts/$(uname -n)"
+host_dir="$root/linux/hosts/$(uname -n)"
 pending=0
 
 ok() { echo "ok        $*"; }
@@ -45,7 +45,7 @@ changing() {
 # --- /etc ---------------------------------------------------------------------------
 
 udev_changed=0 systemd_changed=0 modules_changed=()
-etc_sources=("$root/linux/etc")
+etc_sources=("$root/linux/base/etc")
 [[ -d $host_dir/etc ]] && etc_sources+=("$host_dir/etc")
 
 for src_root in "${etc_sources[@]}"; do

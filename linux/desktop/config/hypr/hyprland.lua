@@ -1,6 +1,6 @@
 -- CachyOS Hyprland Configuration: stock from the cachyos-hypr-noctalia package (compare with
 -- /etc/skel/.config/hypr), with my binds, input and terminal tag, plus a per-machine
--- host.lua from dotfiles' hosts/<hostname>/config/hypr/.
+-- host.lua from dotfiles' linux/hosts/<hostname>/config/hypr/.
 
 require("config.animations")
 require("config.autostart")

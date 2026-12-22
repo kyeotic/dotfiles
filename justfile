@@ -31,7 +31,7 @@ stow:
 # Mount the ark partition (Steam library) at /ark; Linux only
 [linux]
 ark:
-    "{{ root }}/linux/setup-ark"
+    "{{ root }}/linux/base/setup-ark"
 
 # Apply the system config (/etc files, firewall) and enable desktop services; Linux only
 [linux]
@@ -41,22 +41,22 @@ linux:
 # Install or update the desktop tools from Omarchy's repo (Omasnap screenshots); Linux only
 [linux]
 desktop:
-    "{{ root }}/arch/setup-desktop"
+    "{{ root }}/linux/arch/setup-desktop"
 
 # Install or update Superwhisper dictation (F9 hold, Super+Ctrl+X); Linux only
 [linux]
 dictation:
-    "{{ root }}/arch/setup-dictation"
+    "{{ root }}/linux/arch/setup-dictation"
 
 # Switch the mouse cursor theme/size: no args lists, `pick` is a live picker; Linux only
 [linux]
 cursor *args:
-    "{{ root }}/arch/cursor-theme" {{ args }}
+    "{{ root }}/linux/arch/cursor-theme" {{ args }}
 
-# Install the boot splash theme with arch/plymouth/background.png (disk-unlock screen); Linux only
+# Install the boot splash theme with linux/arch/plymouth/background.png (disk-unlock screen); Linux only
 [linux]
 plymouth:
-    "{{ root }}/arch/setup-plymouth"
+    "{{ root }}/linux/arch/setup-plymouth"
 
 # Recover stowed files that were replaced by real copies (--list only prints them)
 drift *args:

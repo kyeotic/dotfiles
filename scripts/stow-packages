@@ -6,9 +6,12 @@
 # The single list that scripts/stow, scripts/stow-drift, scripts/stow-drift-watch and
 # scripts/stow-drift-agent read, so they always agree on what is stowed where.
 #
-# The desktop config (config-desktop/: Hyprland, steam-ptt; home-desktop/: app launcher
-# overrides under ~/.local/share) and the per-host files under hosts/ are
+# The desktop layer (linux/desktop/config: Hyprland, steam-ptt; linux/desktop/home: app
+# launcher overrides under ~/.local/share) and the per-host files under linux/hosts/ are
 # linked only on personal Linux machines, never on WSL or work machines.
+#
+# The empty .stow file in the repo root tells stow that every link into the repo is its own,
+# so packages from different stow dirs can share a folder (ghostty/).
 
 set -euo pipefail
 
@@ -20,15 +23,15 @@ printf '%s\t%s\t%s\n' "$dotfiles" home "$HOME"
 # Linux-only ~/.config files. Same target as .config/, so stow can unfold a shared
 # dir (e.g. ghostty/) that .config/ already linked whole.
 if [[ "$(uname)" == "Linux" ]]; then
-  printf '%s\t%s\t%s\n' "$dotfiles" config-linux "$HOME/.config"
+  printf '%s\t%s\t%s\n' "$dotfiles/linux/base" config "$HOME/.config"
 
   if ! grep -qi microsoft /proc/version 2>/dev/null \
       && [[ "$("$dotfiles/scripts/profile")" == personal ]]; then
-    printf '%s\t%s\t%s\n' "$dotfiles" config-desktop "$HOME/.config"
-    printf '%s\t%s\t%s\n' "$dotfiles" home-desktop "$HOME"
+    printf '%s\t%s\t%s\n' "$dotfiles/linux/desktop" config "$HOME/.config"
+    printf '%s\t%s\t%s\n' "$dotfiles/linux/desktop" home "$HOME"
 
     # Files for this machine only (e.g. hypr/host.lua, Flatpak overrides), by hostname.
-    host_dir="$dotfiles/hosts/$(uname -n)"
+    host_dir="$dotfiles/linux/hosts/$(uname -n)"
     if [[ -d $host_dir/config ]]; then
       printf '%s\t%s\t%s\n' "$host_dir" config "$HOME/.config"
     fi
