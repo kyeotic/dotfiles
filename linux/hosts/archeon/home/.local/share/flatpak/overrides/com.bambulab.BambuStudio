@@ -1,3 +1,6 @@
+[Context]
+filesystems=/mnt/nas;
+
 [Environment]
 GDK_SCALE=1
 GDK_DPI_SCALE=1.5

@@ -3,7 +3,7 @@
 The personal desktop (CachyOS, Hyprland, NVIDIA).
 
 - `config/hypr/host.lua`: monitors and workspace pins (see `linux/hosts/AGENTS.md`)
-- `home/`: Bambu Studio's Flatpak override (`~/.local/share/flatpak/overrides/`): `GDK_SCALE=1` + `GDK_DPI_SCALE=1.5` instead of host.lua's `GDK_SCALE=2`, which made its 3D view and icons render at half resolution and look pixelated. Edit the file in the repo; `flatpak override --user` on that app would write through the link
+- `home/`: Bambu Studio's Flatpak override (`~/.local/share/flatpak/overrides/`): `GDK_SCALE=1` + `GDK_DPI_SCALE=1.5` instead of host.lua's `GDK_SCALE=2`, which made its 3D view and icons render at half resolution and look pixelated. It also grants access to `/mnt/nas`. Edit the file in the repo: a change made outside it (`flatpak override --user` or a permissions app) can replace the link with a real copy, as happened on 2026-12-18; `scripts/stow-drift` brings that back into the repo
 - `etc/pam.d/greetd`: greetd's stock PAM file plus `pam_gnome_keyring.so` auth and session (`auto_start`) lines, so the login password unlocks gnome-keyring. Installed by `linux/apply`. Host-scoped, since `linux/apply` copies whole files and only archeon runs greetd; a greetd upgrade that changes the stock file needs merging by hand
 - `etc/systemd/system/systemd-suspend.service.d/`: the NVIDIA suspend fix (freeze user sessions before suspend)
 - `ufw-rules`: Steam Remote Play, LAN only
