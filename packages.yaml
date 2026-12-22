@@ -107,6 +107,10 @@ gcc:
 gettext:
 gh:
 git:
+gnome-keyring:
+  # Secret Service (org.freedesktop.secrets) for libsecret apps; unlocked at login by PAM
+  method: system
+  target: personal
 hugo:
   target: personal
 inetutils:

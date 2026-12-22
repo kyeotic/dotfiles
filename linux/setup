@@ -6,6 +6,7 @@
 #      rules from linux/ and hosts/<hostname>/ (sudo)
 #   2. On the personal desktop: enable and start the user services config-desktop/
 #      ships (steam-ptt), once scripts/stow has linked them
+#   3. Where gnome-keyring is installed: enable its user socket (Secret Service)
 #
 # Linux (not WSL) only.
 
@@ -34,3 +35,14 @@ for service in "${services[@]}"; do
     systemctl --user is-active "$service"
   fi
 done
+
+# gnome-keyring (packages.yaml, personal): the Secret Service, started on demand. PAM
+# (hosts/<hostname>/etc/pam.d/greetd) unlocks it at login.
+if [[ -e /usr/lib/systemd/user/gnome-keyring-daemon.socket ]]; then
+  echo "== gnome-keyring-daemon.socket"
+  if systemctl --user is-enabled --quiet gnome-keyring-daemon.socket; then
+    echo "enabled"
+  else
+    systemctl --user enable --now gnome-keyring-daemon.socket
+  fi
+fi
