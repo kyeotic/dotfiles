@@ -1,0 +1,10 @@
+{
+  "policies": {
+    "Preferences": {
+      "layout.css.devPixelsPerPx": {
+        "Value": "1.5",
+        "Status": "default"
+      }
+    }
+  }
+}
