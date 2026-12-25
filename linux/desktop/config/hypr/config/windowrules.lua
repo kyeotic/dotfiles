@@ -129,6 +129,20 @@ hl.window_rule({
     no_focus = true,
 })
 
+-- Discord's Rust client under XWayland keeps an empty, transparent, unnamed window in the
+-- top left of each monitor. Blur made them show up as blurry squares.
+hl.window_rule({
+    name  = "invisible-unnamed-xwayland",
+    match = {
+        class    = "^$",
+        title    = "^$",
+        xwayland = true,
+        float    = true,
+    },
+    no_blur   = true,
+    no_shadow = true,
+})
+
 -- Noctalia layer rule
 hl.layer_rule({
   name = "noctalia",
