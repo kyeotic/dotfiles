@@ -3,9 +3,9 @@ export TERM=xterm-kitty
 export QT_QPA_PLATFORM="wayland;xcb"
 export QT_QPA_PLATFORMTHEME="qt6ct"
 export ELECTRON_OZONE_PLATFORM_HINT=auto
-export HYPRCURSOR_THEME="catppuccin-frappe-maroon-cursors"
+export HYPRCURSOR_THEME="catppuccin-macchiato-green-cursors"
 export HYPRCURSOR_SIZE=32
-export XCURSOR_THEME="catppuccin-frappe-maroon-cursors"
+export XCURSOR_THEME="catppuccin-macchiato-green-cursors"
 export XCURSOR_SIZE=32
 
 # If you have an NVIDIA GPU uncommment the following lines
