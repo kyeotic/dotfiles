@@ -96,6 +96,7 @@ docker:
   # Docker Engine + Compose plugin; macOS gets the docker-desktop cask
   method: script
   os: linux
+  target: personal
 eza:
 fd:
 findutils:

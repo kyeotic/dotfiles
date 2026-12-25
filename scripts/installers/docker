@@ -8,7 +8,13 @@
 if grep -qi microsoft /proc/version 2>/dev/null; then
     echo "WSL detected: skipping Docker Engine install (use Docker Desktop for Windows)"
 elif ! command -v docker >/dev/null 2>&1; then
-    if command -v rpm-ostree >/dev/null 2>&1; then
+    if command -v pacman >/dev/null 2>&1; then
+        # Arch's docker package has neither Compose nor Buildx
+        sudo pacman -S --needed --noconfirm docker docker-compose docker-buildx || exit 1
+        sudo systemctl enable --now docker || exit 1
+        sudo usermod -aG docker "$USER" || exit 1
+        echo "Docker installed. Log out and back in for group membership to take effect."
+    elif command -v rpm-ostree >/dev/null 2>&1; then
         # Immutable Fedora (Bazzite, Silverblue) — staged install, requires reboot
         # docker-compose-plugin requires Docker's official CE repo
         if [ ! -f /etc/yum.repos.d/docker-ce.repo ]; then
@@ -30,6 +36,9 @@ elif ! command -v docker >/dev/null 2>&1; then
         curl -fsSL https://get.docker.com | sh
         sudo usermod -aG docker "$USER"
         echo "Docker installed. Log out and back in for group membership to take effect."
+    else
+        echo "docker: no supported package manager (pacman, rpm-ostree, dnf, apt)" >&2
+        exit 1
     fi
 elif command -v docker >/dev/null 2>&1; then
     # docker is present — ensure service is enabled and user is in the group
