@@ -3,3 +3,6 @@
 # Wayland can't report the active layout to espanso, so set it explicitly (ignored on macOS)
 keyboard_layout:
   layout: us
+  # Must match kb_options in linux/desktop/config/hypr/config/inputs.lua. Without it, every use
+  # of Caps as Ctrl toggles Caps Lock in espanso's own state and triggers stop matching
+  options: ctrl:nocaps
